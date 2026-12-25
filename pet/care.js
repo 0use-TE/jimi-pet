@@ -12,14 +12,14 @@ window.createCare = function (onChange, clock = () => Date.now()) {
   const PRIZE = { each: 3, most: 3, day: 6 }; // 抓老鼠小游戏：几只换一条鱼，一局最多、一天最多几条
   const FUR = { pats: 5, day: 6, swap: 2 }, STAY = { ms: 1800e3, day: 4 }, STREAK = 5; // 摸几次掉一团毛、一天最多几团、几团换一条鱼；陪多久送一条、一天最多几条；连续来最多加送几条
   const clamp = v => Math.min(100, Math.max(0, v)), pick = a => a[Math.floor(Math.random() * a.length)];
-  let s = { full: 60, mood: 70, bond: 0, t: clock(), fish: GIFT, day: '', empty: 0, trip: 0, won: 0, wonDay: '', best: 0, trips: 0, tripDay: '', streak: 1, fur: 0, pats: 0, stay: 0, stayed: 0, shed: 0, petDay: '' }, patAt = 0, away = Infinity, mouse = null;
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && [o.full, o.mood, o.t].every(Number.isFinite)) { s = { ...s, ...o }; for (const k of ['bond', 'fish', 'empty', 'trip', 'won', 'best', 'trips', 'streak', 'fur', 'pats', 'stay', 'stayed', 'shed']) if (!Number.isFinite(s[k])) s[k] = k === 'fish' ? GIFT : 0; away = (clock() - s.t) / HOUR; } } catch {}
+  let s = { full: 60, mood: 70, bond: 0, t: clock(), fish: GIFT, day: '', empty: 0, trip: 0, won: 0, wonDay: '', best: 0, trips: 0, tripDay: '', streak: 1, fur: 0, pats: 0, stay: 0, stayed: 0, shed: 0, petDay: '', own: {}, keep: [], full12: 0, focused: 0, gave: 0 }, patAt = 0, away = Infinity, mouse = null;
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && [o.full, o.mood, o.t].every(Number.isFinite)) { s = { ...s, ...o }; for (const k of ['bond', 'fish', 'empty', 'trip', 'won', 'best', 'trips', 'streak', 'fur', 'pats', 'stay', 'stayed', 'shed', 'full12', 'focused', 'gave']) if (!Number.isFinite(s[k])) s[k] = k === 'fish' ? GIFT : 0; if (!s.own || typeof s.own !== 'object') s.own = {}; if (!Array.isArray(s.keep)) s.keep = []; away = (clock() - s.t) / HOUR; } } catch {}
   const today = (ago = 0) => { const d = new Date(clock()); d.setDate(d.getDate() - ago); return d.toDateString(); };
   const hour = () => new Date(clock()).getHours(), night = () => hour() >= 23 || hour() < 7, meal = () => [8, 12, 18].includes(hour());
   const level = () => LEVELS.findLastIndex(l => s.bond >= l[0]);
   function add(d = {}) {
     const h = Math.max(0, clock() - s.t) / HOUR; s.stay += Math.min(90e3, Math.max(0, clock() - s.t)); s.t = clock(); // 陪伴只算开着的时间
-    if (s.petDay !== today()) { s.petDay = today(); s.stayed = s.shed = 0; }
+    if (s.petDay !== today()) { s.petDay = today(); s.stayed = s.shed = s.focused = s.gave = 0; }
     for (const k in LOSE) s[k] = clamp(Math.max(Math.min(s[k], 10), s[k] - LOSE[k] * h) + (d[k] || 0));
     s.bond = Math.max(0, s.bond + (d.bond || 0));
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
@@ -53,6 +53,14 @@ window.createCare = function (onChange, clock = () => Date.now()) {
     },
     tripLeft: () => s.trip ? Math.max(0, s.trip - clock()) : null, // 还有多久回来；没出门是 null
     recall() { s.trip = 0; add(); },
+    get(key, price = 0) { if (s.own[key]) return true; if (s.fish < price) return false; s.fish -= price; s.own[key] = 1; add(); return true; }, // 买家当
+    focusDone() { add(); const n = s.focused < 3 ? 2 : 0; s.focused++; s.fish += n; add({ mood: 5, bond: 2 }); return n; }, // 陪你专注完一次
+    give() { add(); if (s.gave) return false; s.gave = 1; s.fish++; add(); return true; },       // 它送你一条鱼，一天一次
+    souvenir(all) {                           // 出门偶尔带回纪念品；重复的换一条鱼，集齐送 20 条
+      if (Math.random() > .65) return null; const left = all.filter(k => !s.keep.includes(k)), key = left.length && Math.random() < .75 ? pick(left) : pick(all), fresh = !s.keep.includes(key);
+      if (fresh) s.keep.push(key); else s.fish++; const done = !s.full12 && s.keep.length === all.length; if (done) { s.full12 = 1; s.fish += 20; } add(); return { key, fresh, done };
+    },
+    get mouse() { return mouse; },
     comeHome() { const n = TRIP.min + Math.floor(Math.random() * (TRIP.max - TRIP.min + 1)); s.trip = 0; s.fish += n; add({ mood: TRIP.mood, bond: TRIP.bond }); return n; },
     prize(n) {                                // 抓老鼠小游戏玩完一局，返回得了几条鱼、是不是新纪录
       if (s.wonDay !== today()) { s.wonDay = today(); s.won = 0; }
