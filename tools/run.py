@@ -1,4 +1,4 @@
-"""奔跑：两条后腿一起蹬，两条前腿一起接，一颠一颠往前跑。
+"""小跑：对角的两条腿一起迈，身体很稳。
 
 每一帧都至少有两只脚踩在地上。踩地的爪子放平、整个不变形，身体从它上面过去；抬起来的腿才转。
 
@@ -13,10 +13,11 @@ import numpy as np
 import anim
 from anim import F, LEG, clamp, sin, cos, pi, tau
 
-N, MS, STEP = 10, 42, 7                              # 帧数、每帧毫秒、每帧前进几格
+N, MS, STEP = 8, 48, 7                               # 帧数、每帧毫秒、每帧前进几格
 DOWN = .5                                            # 一只脚踩地占一圈的比例
 GROUND, PAW = 196, 13                                # 四只脚踩同一条线；脚踝以下这么高的一段是爪子
-LEGS = dict(HL=(0, 57), HR=(.07, 99), FL=(.48, 136), FR=(.55, 179))   # 近后、远后、近前、远前：什么时候落地、胯或肩膀在哪一列
+LEGS = dict(HL=(0, 57), HR=(.5, 99), FL=(.54, 136), FR=(.04, 179))   # 近后、远后、近前、远前：什么时候落地、胯或肩膀在哪一列
+LOW = 5                                              # 跑起来身子压低几格，脚还踩在原来的线上
 BIG = dict(H=1.15, F=1)                              # 后腿稍微放大，配得上屁股
 PAD = (110, 40, 40, 14)                              # 画布四周留的空：左上右下
 
@@ -107,18 +108,22 @@ def limb(name, p, up):
     start, x = LEGS[name]; k = name[0]; part = PARTS[name]; q = (p - start + 1e-9) % 1; reach = STEP * DOWN * N / 2; y = part.pivot[1] + up[k]
     if q < DOWN: return step(part, x, y, reach * (1 - 2 * q / DOWN), BIG[k])
     e = math.degrees(math.atan2(reach, GROUND - y)); t = (q - DOWN) / (1 - DOWN); at = (0, .25, .55, .85, 1)       # 离地：脚跟先抬，收起来，往前伸，再放下
-    o = part.draw((x, y), float(np.interp(t, at, (e, e + 14, 4, -e - 8, -e))), float(np.interp(t, at, (1.02, .9, .72, .88, 1))) * (1 + LEG / part.length), BIG[k])
-    low = np.nonzero((o[..., 3] > 0).any(1))[0].max() + F.OY; lift = GROUND - 3 - low; return anim.Cat().pull(0, lift, o) if lift < 0 else o      # 抬着的脚不会蹭到地
+    deg = float(np.interp(t, at, (e, e + 14, 4, -e - 8, -e))); k2 = float(np.interp(t, at, (1.02, .92, .8, .9, 1))) * (1 + (LEG - LOW) / part.length)
+    for _ in range(4):                               # 抬着的脚离地至少 3 格：不够就把腿再收短一点，肩膀和胯不动
+        o = part.draw((x, y), deg, k2, BIG[k]); low = np.nonzero((o[..., 3] > 0).any(1))[0].max() + F.OY
+        if low <= GROUND - 3: break
+        k2 *= (GROUND - 3.5 - y) / (low - y)
+    return o
 
 def pose(p):
-    rock = sin((p - .02) * tau); up = dict(H=round(3.5 * rock) - LEG, F=round(-3.5 * rock) - LEG); w = clamp((X - 60) / 70)      # 像摇木马：前脚接地时屁股抬起来，后脚接地时前胸抬起来
-    g = anim.Cat().pull(0, anim.rnd(up['H'] * (1 - w) + up['F'] * w), TORSO); a = g[..., 3] > 0; g[a & isdark(g) & (Y > 150) & grow8(~a, 2)] = 0; a = g[..., 3] > 0   # 身体底边先不描，等腿都摆好再统一描
+    bob = round(1.5 * cos((p - .06) * tau * 2)); up = dict(H=bob - LEG + LOW, F=bob - LEG + LOW)      # 每迈一步，身子轻轻起伏一下
+    g = anim.Cat().pull(0, up['H'], TORSO); a = g[..., 3] > 0; g[a & isdark(g) & (Y > 150) & grow8(~a, 2)] = 0; a = g[..., 3] > 0   # 身体底边先不描，等腿都摆好再统一描
     out = np.zeros_like(SRC)
     for name in ('HR', 'FR'): o = limb(name, p, up); m = o[..., 3] > 0; out[F.Face.grow(m, 2) & ~m & (out[..., 3] > 0)] = BLACK; out[m] = o[m]
     far = (out[..., 3] > 0) & ~a; out[a] = g[a]
     for name in ('HL', 'FL'): o = limb(name, p, up); m = o[..., 3] > 0; out[F.Face.grow(m, 2) & ~m & far] = BLACK; out[m] = o[m]; far &= ~m
     a = out[..., 3] > 0; out[F.Face.grow(a & ~isdark(out), 2) & ~a & (Y > 126)] = BLACK
-    root = 118 + up['H']; sway = (-4 + 10 * sin(p * tau - 1.4)) * np.clip((14 + root - Y) / 100, 0, 1) ** 1.3        # 尾巴根不动，越往上摆得越多
+    root = 118 + up['H']; sway = (-5 + 6 * sin(p * tau - 1.4)) * np.clip((14 + root - Y) / 100, 0, 1) ** 1.3        # 尾巴根不动，越往上摆得越多
     f = anim.Cat(); f.g = put(out, TAIL.draw((54, root), sway), False); return f
 
 def crumbs(g, most=4):

@@ -111,7 +111,7 @@
       const reach = d => food.x - mouth(d), ok = d => reach(d) >= 0 && reach(d) <= maxX();
       let d = food.x > x + W * scale / 2 ? 1 : -1; if (!ok(d) && ok(-d)) d = -d;
       food.dir = d; target = clampX(reach(d)); if (Math.abs(target - x) < 1) return eat();
-      go(Math.abs(target - x) > 60 * scale ? 'run' : 'walk');
+      go(Math.abs(target - x) > 60 * scale ? 'pounce' : 'walk');
     }
     function eat() {
       face(food.dir); food.el.remove(); food = null; touched = now;
@@ -131,7 +131,7 @@
       const ground = host.size().h - (fish.h + 3) * scale; food.v += 1800 * dt / 1000; food.y += food.v * dt / 1000;
       food.y = Math.min(food.y, ground); food.down = food.y === ground;
       food.el.style.transform = `translate(${Math.round(food.x - fish.w * scale / 2)}px, ${Math.round(food.y)}px)`;
-      if (food.down && /^(idle|walk|run|calm|butterfly|doze)$/.test(act)) goEat(); // 可能当场就吃掉，所以放最后
+      if (food.down && /^(idle|walk|run|pounce|calm|butterfly|doze)$/.test(act)) goEat(); // 可能当场就吃掉，所以放最后
     }
     function tease(ms = 20000) {              // 蝴蝶跟着鼠标飞，它追着扑
       if (play || food) return false;
@@ -140,7 +140,7 @@
       const move = e => { const p = host.point(e); play.tx = p.x; play.ty = p.y; };
       play = { el: c, x: x + W * scale / 2, y: floor(), tx: rand(.2, .8) * host.size().w, ty: floor(), end: now + ms, move };
       addEventListener('pointermove', move); addEventListener('pointerdown', move); touched = now;
-      laps = 0; if (/^(idle|walk|run|calm|butterfly|doze)$/.test(act)) idle();
+      laps = 0; if (/^(idle|walk|run|pounce|calm|butterfly|doze)$/.test(act)) idle();
       return true;
     }
     function fly(dt) {
@@ -150,12 +150,12 @@
       s.backgroundPosition = Math.floor(now / 110) % 2 ? '100% 0' : '0 0';
       if (now < play.end) return;
       play.el.remove(); removeEventListener('pointermove', play.move); removeEventListener('pointerdown', play.move); play = null;
-      if (/^(idle|walk|run|calm)$/.test(act)) emote(['laugh', 1500]);
+      if (/^(idle|walk|run|pounce|calm)$/.test(act)) emote(['laugh', 1500]);
     }
     const under = () => clampX(play.x - W * scale / 2);
     function chase() {
       target = under(); const d = target - x;
-      if (Math.abs(d) > 30 * scale) go('run');
+      if (Math.abs(d) > 30 * scale) go('pounce');
       else if (Math.random() < .7) { start('hop'); onEvent('play'); }
       else emote([Math.random() < .5 ? 'up' : 'big', 450]);
     }
@@ -172,7 +172,7 @@
 
     function ended() {                        // 一个动作播完了
       if (act === 'idle') { if (--loops > 0) frame = 0; else next(); }
-      else if (act === 'walk' || act === 'run') frame = 0;
+      else if (act === 'walk' || act === 'run' || act === 'pounce') frame = 0;
       else { if (act === 'doze') touched = now; idle(); }
     }
     function step(s) {                        // 往目标挪一步，到了返回 true
@@ -182,8 +182,8 @@
     }
     function advance() {
       frame++;
-      if (act === 'run' && play) { target = under(); if (Math.abs(target - x) > 2) face(target > x ? 1 : -1); }
-      if ((act === 'walk' || act === 'run') && step(anims[act].step * scale)) return; // 一帧挪一步，脚不打滑
+      if (act === 'pounce' && play) { target = under(); if (Math.abs(target - x) > 2) face(target > x ? 1 : -1); }
+      if ((act === 'walk' || act === 'run' || act === 'pounce') && step(anims[act].step * scale)) return; // 一帧挪一步，脚不打滑
       if (act === 'doze' && frame === SLEEP[1] && now < wakeAt) frame = SLEEP[0];
       if (act === 'calm' && frame >= anims.calm.n) frame = 0;
       if (frame >= anims[act].n) ended();
@@ -239,7 +239,7 @@
     });
     function pat() { touched = now; clicks = []; emote(...(onEvent('pat') || [['happy', 1800]])); }
     function stroke(e) {                      // 鼠标在身上来回蹭就是摸
-      if (e.pointerType === 'touch' || !/^(idle|walk|run|calm|butterfly)$/.test(act) || food?.down) return;
+      if (e.pointerType === 'touch' || !/^(idle|walk|run|pounce|calm|butterfly)$/.test(act) || food?.down) return;
       rub.d = now - rub.t > 400 ? 0 : rub.d + Math.hypot(e.movementX, e.movementY); rub.t = now;
       if (rub.d < 260 * scale) return;
       rub.d = 0; if (act === 'calm' && show[0][0] === 'happy') { showEnd = now + 1800; onEvent('pat'); } else pat();
@@ -277,9 +277,9 @@
         else if (name === 'idle') idle(); else if (anims[name]) start(name);
       },
       emote(key, ms = 3000) { if (drag || act === 'fall' || food || play || !(key in faceAt)) return false; touched = now; emote([key, ms]); return true; },
-      steps(s) { if (/^(idle|walk|run)$/.test(act)) emote(...s); },
-      set stay(v) { stay = v; if (v && (act === 'walk' || act === 'run') && !food && !play) idle(); }, // 待着别动：不自己散步，点它还有反应
-      set hold(v) { hold = v; if (v && (act === 'walk' || act === 'run') && !food && !play) { laps = 0; idle(); } }, // 菜单开着时先站住
+      steps(s) { if (/^(idle|walk|run|pounce)$/.test(act)) emote(...s); },
+      set stay(v) { stay = v; if (v && (act === 'walk' || act === 'run' || act === 'pounce') && !food && !play) idle(); }, // 待着别动：不自己散步，点它还有反应
+      set hold(v) { hold = v; if (v && (act === 'walk' || act === 'run' || act === 'pounce') && !food && !play) { laps = 0; idle(); } }, // 菜单开着时先站住
       get state() { return { act, up, show: act === 'calm' ? show[0][0] : null, food: !!food, play: !!play, frame, x, y, dir, scale, floor: floor(), maxX: maxX() }; },
     };
   };
