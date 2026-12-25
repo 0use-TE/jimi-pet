@@ -13,11 +13,12 @@
 - `art/stand.png`：站姿本体
 - `art/sleep.png`：蜷着睡觉的图，横着 4 格是呼吸，由 `tools/sleep.py` 用站姿原图拼成（多需要一个 scipy）
 - `art/pounce.png`：扑着跑的图，横着 12 格，由 `tools/pounce.py` 生成（同样需要 scipy）
+- `art/held.png`：被拎起来的图，横着 10 格，两种表情各 5 个晃动角度，由 `tools/held.py` 生成（同样需要 scipy）
 - `art/head.png`：头部底图，所有表情都从它生成
 - `faces/`：36 个表情，都是 132×128 的透明底 PNG，位置对齐，可以直接互相切换
 - `tools/faces.py`：生成表情的脚本，同时生成网页用的清单 `faces/faces.json`
 - `index.html`：首页，一个模拟的电脑桌面，直接打开就能玩，推送到 `main` 后由 GitHub Actions 自动部署到 Pages。右键基米（手机上长按）打开菜单
-- `pet/`：桌宠的代码和图。`pet.js` 是猫的动作，`care.js` 是肚子、心情、亲密度和作息，`desktop.js` 是桌面和菜单
+- `pet/`：桌宠的代码和图。`pet.js` 是猫的动作，`care.js` 是肚子、心情、亲密度和作息，`hunt.js` 是抓老鼠小游戏，`desktop.js` 是桌面和菜单
 - `tools/anim.py`、`tools/run.py`、`tools/pack.py`：生成动画、生成小跑、打包给桌宠用
 - `faces/index.html`：表情展示页，可以下载图片
 

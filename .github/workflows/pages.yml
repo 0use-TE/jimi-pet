@@ -30,7 +30,7 @@ jobs:
           cp art/title.png _site/art/
           # 域名前面有 4 小时缓存，给桌宠的文件带上版本号，更新后立刻生效
           v=${GITHUB_SHA::7}
-          sed -i -E "s/src=\"(sprites|pet|care|desktop)\.js\"/src=\"\1.js?v=$v\"/" _site/index.html
+          sed -i -E "s/src=\"(sprites|pet|care|hunt|desktop)\.js\"/src=\"\1.js?v=$v\"/" _site/index.html
           sed -i -E "s/\.png\"/.png?v=$v\"/g" _site/pet/sprites.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

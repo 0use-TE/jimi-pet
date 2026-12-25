@@ -45,11 +45,21 @@ PH=dict(HL=0,HR=1/12,FL=.5,FR=7/12); BASE=dict(HL=57,HR=97,FL=136,FR=179); TOUCH
 def beat(p,lag=0): return float(np.interp(((p-lag)%1)*12,range(13),BEAT+[BEAT[0]]))
 def warp(s,arch):
     a,b=56,104; x0,x1=a-s/2,b+s/2; src=np.where(X<x0,X+s/2,np.where(X>x1,X-s/2,a+(X-x0)*(b-a)/(x1-x0))); return X-src, -arch*np.sin(np.clip((src-44)/(112-44),0,1)*math.pi)
+# 头：单独拿出来，扑出去时往前、往下压，下巴盖住胸前的毛，不然像坐着的头直直插在身子上
+def split():
+    art = np.zeros(X.shape, bool); y, x = 12 - F.OY, 92 - F.OX; h, w = anim.HEADART.shape[:2]; art[y:y + h, x:x + w] = anim.HEADART[..., 3] > 0
+    chin = 135 - np.abs((X - 158) / 56) ** 2.4 * 26 + run.ZIG[X % 11]; m = art & (S[..., 3] > 0) & (Y <= chin); edge = run.isdark(S) & run.grow8(S[..., 3] == 0, 2)
+    head = np.zeros_like(S); head[m & ~edge] = S[m & ~edge]
+    body = run.TORSO.copy(); body[art & (Y < np.interp(X, [100, 112, 125, 150, 216], [88, 92, 100, 112, 120]))] = 0
+    on = body[..., 3] > 0; mane = on & art & (X < 140) & (Y < 132); mane |= on & (body[..., :3].astype(int).sum(-1) > 690) & (X > 92) & (X < 140) & (Y < 122); back = on & ~art & ~mane & ~run.isdark(body) & (X < 125) & (Y < 135)      # 原来脸颊的白毛露出来的地方，换成背上的毛
+    n = nd.distance_transform_edt(~back, return_distances=False, return_indices=True); body[mane] = body[n[0][mane], n[1][mane]]; return head, body
+HEAD, BODY = split(); SHADE = (225, 201, 179, 255)
+def nod(st): return round(3 + 8 * st), round(7 + 8 * st)      # 头往前、往下几格
 def pose(p):
     st=beat(p); s=2*round((SHORT+(LONG-SHORT)*st)/2); base=LOW-LEG
     rise=sin((p-.10)*tau)                                    # 弹出去时前身先抬起来，落地时前身沉下去、屁股抬起来
     uh=round(base+2*st+2.5*rise)-HIND; uf=round(base+2*st-5*rise)
-    f=anim.Cat(); w=np.clip((X-50)/75,0,1); dx,arc=warp(s,3*(1-st)); g=f.pull(dx,anim.rnd(uh*(1-w)+uf*w+arc),run.TORSO); a=g[...,3]>0; g[a&run.isdark(g)&(Y>148)&run.grow8(~a,2)]=0; a=g[...,3]>0
+    f=anim.Cat(); w=np.clip((X-50)/75,0,1); dx,arc=warp(s,3*(1-st)); g=f.pull(dx,anim.rnd(uh*(1-w)+uf*w+arc),BODY); a=g[...,3]>0; g[a&run.isdark(g)&(Y>148)&run.grow8(~a,2)]=0; a=g[...,3]>0
     travel=STEP*DOWN*N
     def limb(n):
         q=(p-PH[n]+1e-9)%1; hind=n[0]=='H'; px=BASE[n]+(-s/2 if hind else s/2); part=run.PARTS[n]; A=TOUCH[n]; Z=A-travel; turn=0
@@ -67,7 +77,9 @@ def pose(p):
     for n in ('HL','FL'): o=limb(n); m=o[...,3]>0; out[F.Face.grow(m,2)&~m&far]=K; out[m]=o[m]; far&=~m
     a=out[...,3]>0; lab,c=nd.label(~a); size=np.bincount(lab.ravel()); hole=(size[lab]<16)&~a                  # 腿和身体之间的小窟窿补上毛
     if hole.any(): near=nd.distance_transform_edt(~(a&~run.isdark(out)),return_distances=False,return_indices=True); out[hole]=out[near[0][hole],near[1][hole]]; a|=hole
-    out[F.Face.grow(a&~run.isdark(out),2)&~a&(Y>126)]=K
+    out[F.Face.grow(a&~run.isdark(out),2)&~a]=K
+    hx,hy=nod(st); h=f.pull(round(s/2)+hx,uf+hy,HEAD); m=h[...,3]>0; under=run.grow8(m,1)|np.roll(m,3,0); light=(out[...,:3].astype(int).sum(-1)>640)&(out[...,3]>0)
+    out[under&~m&light&(Y>120)]=SHADE; out=run.put(out,h,True)                                              # 下巴底下一道浅影子，头和胸口分得开
     root=118+uh; sway=(-14-13*beat(p,.08))*np.clip((14+root-Y)/100,0,1)**1.1; f.g=run.put(out,run.TAIL.draw((54-s/2,root),sway),False)
     anim.seal(f.g); anim.pinholes(f.g); f.tidy(); run.crumbs(f.g,16); return f.g
 

@@ -1,5 +1,6 @@
 // 玩法：肚子、心情、亲密度，和平时的作息。只存在这个浏览器里。
 // 关掉网页时间也照样过，但肚子和心情最低只到 10，不会把猫饿坏；亲密度不会自己掉。
+// 小鱼干有数量：每天送几条，也能让猫出门抓老鼠带回来；用完了隔一阵白送一条，不会没得喂。
 window.createCare = function (onChange, clock = () => Date.now()) {
   const KEY = 'jimi-care', HOUR = 3600e3, LOSE = { full: 100 / 8, mood: 100 / 12 }; // 每小时掉多少
   const LEVELS = [[0, '刚认识'], [15, '有点熟'], [50, '很熟了'], [120, '很黏你'], [250, '最好的朋友']];
@@ -7,9 +8,11 @@ window.createCare = function (onChange, clock = () => Date.now()) {
     eat: { full: 25, mood: 6, bond: 3 }, pat: { mood: 5, bond: 1 }, play: { mood: 3, bond: .5, full: -.5 },
     poke: { mood: 1, bond: .2 }, angry: { mood: -12, bond: -2 },
   };
+  const GIFT = 5, DRIP = 600e3, TRIP = { ms: 600e3, min: 3, max: 6, need: 20, full: -10, mood: 8, bond: 3 }; // 每日几条；空了多久送一条；出门多久、带回几条、肚子至少多少
+  const PRIZE = { each: 3, most: 3, day: 6 }; // 抓老鼠小游戏：几只换一条鱼，一局最多、一天最多几条
   const clamp = v => Math.min(100, Math.max(0, v)), pick = a => a[Math.floor(Math.random() * a.length)];
-  let s = { full: 60, mood: 70, bond: 0, t: clock() }, patAt = 0, away = Infinity, mouse = null;
-  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && [o.full, o.mood, o.t].every(Number.isFinite)) { s = { bond: 0, ...o }; away = (clock() - s.t) / HOUR; } } catch {}
+  let s = { full: 60, mood: 70, bond: 0, t: clock(), fish: GIFT, day: '', empty: 0, trip: 0, won: 0, wonDay: '', best: 0 }, patAt = 0, away = Infinity, mouse = null;
+  try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && [o.full, o.mood, o.t].every(Number.isFinite)) { s = { ...s, ...o }; for (const k of ['bond', 'fish', 'empty', 'trip', 'won', 'best']) if (!Number.isFinite(s[k])) s[k] = k === 'fish' ? GIFT : 0; away = (clock() - s.t) / HOUR; } } catch {}
   const hour = () => new Date(clock()).getHours(), night = () => hour() >= 23 || hour() < 7, meal = () => [8, 12, 18].includes(hour());
   const level = () => LEVELS.findLastIndex(l => s.bond >= l[0]);
   function add(d = {}) {
@@ -20,10 +23,30 @@ window.createCare = function (onChange, clock = () => Date.now()) {
     const i = level(), a = LEVELS[i][0], b = LEVELS[i + 1]?.[0];
     onChange({ ...s, level: i, levelName: LEVELS[i][1], levelPart: b ? (s.bond - a) / (b - a) * 100 : 100 });
   }
+  const today = () => new Date(clock()).toDateString(), line = (steps, p, ...a) => Math.random() < p ? Object.assign(steps, { say: pick(a) }) : steps;
+  if (!s.day) s.day = today();                // 第一次来，手里的 5 条就是当天的
   add(); setInterval(add, 30000);
   addEventListener('pointermove', e => { mouse = e.clientX; });
   return {
     get now() { return { ...s, level: level() }; },
+    GIFT, TRIP,
+    spend() { if (s.fish < 1) return false; s.fish--; add(); return true; },
+    gift() {                                  // 该送鱼了吗？返回送了几条
+      if (s.day !== today()) { s.day = today(); s.fish += GIFT; s.empty = 0; add(); return GIFT; }
+      if (s.fish > 0) { s.empty = 0; return 0; }
+      if (!s.empty) { s.empty = clock(); add(); return 0; }
+      if (clock() - s.empty < DRIP) return 0;
+      s.fish = 1; s.empty = 0; add(); return 1;
+    },
+    leave() { if (s.trip) return false; add(); if (s.full < TRIP.need) return false; s.trip = clock() + TRIP.ms; add({ full: TRIP.full }); return true; },
+    tripLeft: () => s.trip ? Math.max(0, s.trip - clock()) : null, // 还有多久回来；没出门是 null
+    recall() { s.trip = 0; add(); },
+    comeHome() { const n = TRIP.min + Math.floor(Math.random() * (TRIP.max - TRIP.min + 1)); s.trip = 0; s.fish += n; add({ mood: TRIP.mood, bond: TRIP.bond }); return n; },
+    prize(n) {                                // 抓老鼠小游戏玩完一局，返回得了几条鱼、是不是新纪录
+      if (s.wonDay !== today()) { s.wonDay = today(); s.won = 0; }
+      const want = Math.min(PRIZE.most, Math.floor(n / PRIZE.each)), fish = Math.min(want, PRIZE.day - s.won), record = n > s.best;
+      s.won += fish; s.fish += fish; s.best = Math.max(s.best, n); add(n ? { mood: Math.min(10, n), bond: Math.min(2, n * .2) } : {}); return { fish, record, full: fish < want };
+    },
     napAfter: () => night() ? 20 : 60,        // 夜里更容易困
     greet() {                                 // 打开网页时打招呼
       if (away === Infinity) return [['big', 1200], ['meow', 600], ['big', 600]];
@@ -41,12 +64,12 @@ window.createCare = function (onChange, clock = () => Date.now()) {
     },
     whim(cat) {                               // 闲着的时候露个表情
       const r = Math.random();
-      if (s.full < 30 && r < .5 || meal() && s.full < 70 && r < .3) return pick([[['pity', 2500]], [['meow', 500], ['big', 400], ['meow', 700], ['pity', 1500]], [['lick', 1800]]]);
-      if (s.mood < 30 && r < .5) return [[pick(['sulk', 'sideeye', 'speechless']), 2500]];
-      if (night() && r < .3) return [['yawn', 1400], ['drowsy', 1800]];
+      if (s.full < 30 && r < .5 || meal() && s.full < 70 && r < .3) return line(pick([[['pity', 2500]], [['meow', 500], ['big', 400], ['meow', 700], ['pity', 1500]], [['lick', 1800]]]), .6, '饿。', '鱼呢？', '该吃饭了。');
+      if (s.mood < 30 && r < .5) return line([[pick(['sulk', 'sideeye', 'speechless']), 2500]], .5, '哼。', '不想理你。', '无聊。');
+      if (night() && r < .3) return line([['yawn', 1400], ['drowsy', 1800]], .4, '困了。', '你还不睡？');
       if (mouse !== null && r < .15) return [[mouse < cat ? 'left' : 'right', 1500]]; // 看看你的鼠标在哪
-      if (level() > 1 && r > .9) return pick([[['heart', 1500]], [['star', 1500]], [['laugh', 1500]]]);
-      if (r < .3) return pick([[['up', 1200]], [['big', 1500]], [['yawn', 1400], ['drowsy', 1200]], [['wink', 900]], [['meow', 600]], [['smug', 1600]]]);
+      if (level() > 1 && r > .9) return line(pick([[['heart', 1500]], [['star', 1500]], [['laugh', 1500]]]), .4, '喜欢你。', '陪我玩。', '嘿嘿。');
+      if (r < .3) return pick([[['up', 1200]], [['big', 1500]], [['yawn', 1400], ['drowsy', 1200]], [['wink', 900]], [['meow', 600]], [['smug', 1600]]].map(a => line(a, .2, '喵。', '在忙什么？', '有蝴蝶吗？')));
     },
   };
 };

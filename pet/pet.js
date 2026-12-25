@@ -22,7 +22,7 @@
     };
   }
 
-  window.createJimi = function ({ base = '', host: makeHost = webHost, sprites = window.JIMI_SPRITES, napAfter = 60, ground = 0, size = .6, whim, onEvent = () => {}, onMenu } = {}) {
+  window.createJimi = function ({ base = '', host: makeHost = webHost, sprites = window.JIMI_SPRITES, napAfter = 60, ground = 0, size = .6, whim, onEvent = () => {}, onMenu, spot, ledges = () => [] } = {}) {
     const { w: W, h: H, cols, anims, faces, fish, toy } = sprites, faceAt = Object.fromEntries(faces.list.map((f, i) => [f.key, i]));
     const el = document.createElement('div'), cv = document.createElement('canvas'), out = cv.getContext('2d');
     const raw = document.createElement('canvas'), cx = raw.getContext('2d'); // 先按原大小画好，再整张缩放
@@ -49,8 +49,29 @@
     let act = 'idle', frame = 0, clock = 0, loops = 1, target = 0, wakeAt = 0, touched = 0, now = 0;
     let drag = null, clicks = [], drawn = '', stay = false, hold = false, called = false, up = 0;
     let show = [], showEnd = 0, food = null, play = null, laps = 0, rub = { d: 0, t: 0 };
+    let home = null;                          // 玩完抓老鼠要回去的地方：{ x, perch, dir }
+    let hunt = null;                          // 抓老鼠小游戏：list 是掉在地上的老鼠，caught 是抓到时告诉游戏
+    let gone = null, after = null;            // 出门：going 正往外跑，away 不在，back 正跑回来；after 是回来以后的表情
 
-    const floor = () => host.size().h - FOOT * scale;
+    let perch = Math.max(0, spot?.up || 0);   // 被放在离地多高的地方，0 就是站在最下面
+    const bottom = () => host.size().h - FOOT * scale;
+    const floor = () => Math.max(Math.min(bottom(), -30 * scale), bottom() - perch);
+    // 被拎着：鼠标捏住后脖子，刚拎起来时晃一下，停了就不再动。swing 往左是正的，一格图是 1
+    const NAPE = [169, 66], HANG = 34;       // 捏的位置；垂着的脚比站着低几格
+    let swing = 0, spin = 0, heldAt = 0;
+    function dangle(dt) {
+      const g = { x: drag.q.x - (dir > 0 ? NAPE[0] : W - NAPE[0]) * scale, y: drag.q.y - NAPE[1] * scale }, k = 1 - Math.exp(-dt / 60);
+      drag.off.x -= drag.off.x * k; drag.off.y -= drag.off.y * k;     // 一开始抓在哪都行，很快滑到后脖子
+      x = clampX(g.x + drag.off.x); y = Math.min(bottom() - HANG * scale, Math.max(-40 * scale, g.y + drag.off.y)); host.place(x, y);
+      for (let t = dt / 1000; t > 0; t -= .016) { const h = Math.min(t, .016); spin -= (64 * swing + 5 * spin) * h; swing += spin * h; }
+      if (now - heldAt > 1000) swing = spin = 0;
+      frame = (now - heldAt < 700 ? 2 : 7) + Math.max(-2, Math.min(2, Math.round(swing * dir))); // 前 5 格吓一跳，后 5 格委屈
+    }
+    function settle() {                       // 松手：放在哪就待在哪；离地面或窗口上边很近，就站上去
+      const feet = y + (FOOT + HANG) * scale, mid = x + W * scale / 2, near = 34 * scale, low = host.size().h;
+      const edge = ledges().filter(l => mid > l.left && mid < l.right && l.y - feet > -2 * near && l.y - feet < 3 * near && l.y > (FOOT - 40) * scale).sort((a, b) => Math.abs(a.y - feet) - Math.abs(b.y - feet))[0];
+      perch = low - feet < near ? 0 : low - (edge ? edge.y : feet); start('fall'); onEvent('put');
+    }
     const maxX = () => Math.max(0, host.size().w - W * scale);
     const clampX = v => Math.min(maxX(), Math.max(0, v));
     const rand = (a, b) => a + Math.random() * (b - a);
@@ -62,7 +83,7 @@
       cv.width = Math.round(raw.width * cell); cv.height = Math.round(raw.height * cell); out.imageSmoothingEnabled = soft; out.imageSmoothingQuality = 'high';
       cv.style.left = -Math.round(padX * cell) / d + 'px'; cv.style.top = -Math.round(padT * cell) / d + 'px'; cv.style.width = cv.width / d + 'px'; cv.style.height = cv.height / d + 'px';
       el.style.width = W * scale + 'px'; el.style.height = H * scale + 'px';
-      x = clampX(at * maxX()); target = clampX(target);
+      if (!gone) { x = clampX(at * maxX()); target = clampX(target); } else if (gone === 'back') target = clampX(target);
       if (!drag && act !== 'fall') y = floor();
       layout();
     }
@@ -76,7 +97,7 @@
     }
     function face(d) { if (d !== dir) { dir = d; layout(); } }
     function start(name, from = 0) { act = name; frame = from; clock = 0; }
-    function idle(n = 1) { start('idle'); loops = n; if (play && !drag) chase(); }
+    function idle(n = 1) { start('idle'); loops = n; if (play && !drag) chase(); else if (hunt?.list.length && !drag) pursue(); else if (home && !hunt && !hold && !drag) goHome(); }
 
     function walk() {
       const room = maxX(); if (room < 40) return idle();
@@ -86,12 +107,57 @@
     function go(how) { face(target > x ? 1 : -1); start(how); }
     function dash(n = 2 + Math.floor(Math.random() * 3)) { // 突然疯跑几个来回
       const room = maxX(); if (room < 40) return idle();
-      laps = n - 1; target = x < room / 2 ? room * rand(.8, 1) : room * rand(0, .2); go('run');
+      laps = n - 1; target = x < room / 2 ? room * rand(.8, 1) : room * rand(0, .2); go('pounce');
+    }
+    // ---- 抓老鼠 ----
+    function goHome() {                       // 跑回原来的位置，原来在高处就再跳上去
+      target = clampX(home.x); const far = Math.abs(target - x); if (far >= 2) return go(far > 90 * scale ? 'run' : 'walk');
+      const h = home; home = null; x = target; face(h.dir); if (!h.perch) return idle();
+      perch = h.perch; vy = -Math.sqrt(6000 * (Math.max(0, y - floor()) + 24 * scale)); start('fall');
+    }
+    const FAST = 1.5;                         // 游戏里腿倒得快一些，步子不变，脚不打滑
+    const pace = () => anims[act].ms / (hunt && act === 'pounce' ? FAST : 1);
+    function grab(m) { hunt.list.splice(hunt.list.indexOf(m), 1); hunt.caught(m); }
+    function pursue() {                       // 扑向最近的一只
+      const mid = x + W * scale / 2, m = hunt.list.reduce((a, b) => Math.abs(b.x - mid) < Math.abs(a.x - mid) ? b : a);
+      const reach = d => m.x - mouth(d), ok = d => reach(d) >= 0 && reach(d) <= maxX(); let d = m.x > mid ? 1 : -1; if (!ok(d) && ok(-d)) d = -d;
+      target = clampX(reach(d)); if (Math.abs(target - x) > 30 * scale) return go('pounce');
+      face(d); grab(m); if (hunt.list.length) pursue(); else emote(['smug', 500]);
+    }
+    function sweep() {                        // 路过的顺嘴抓走，不停下来
+      const at = x + mouth(dir); for (const m of [...hunt.list]) if (Math.abs(m.x - at) <= anims.pounce.step * scale) grab(m);
+    }
+    // ---- 出门 ----
+    const outside = right => right ? host.size().w + 40 * scale : -(W + 40) * scale;
+    function seen(v) { el.style.visibility = v ? '' : 'hidden'; hits.forEach(h => { h.style.pointerEvents = v && !gone && !hunt ? 'auto' : 'none'; }); }
+    function leave() {
+      if (gone || drag || act === 'fall' || food || play) return false;
+      gone = 'going'; home = null; laps = 0; called = false; seen(true); target = outside(x > maxX() / 2); go('pounce'); return true;
+    }
+    function hide() { gone = 'away'; bubble(); seen(false); start('idle'); }
+    function back(steps) {
+      if (gone !== 'away' && gone !== 'going') return false;
+      if (gone === 'away') { const right = Math.random() < .5; x = outside(right); target = maxX() * (right ? rand(.6, .8) : rand(.2, .4)); } else target = clampX(x);
+      gone = 'back'; after = steps; y = floor(); touched = now; seen(true); host.place(x, y); go('run'); return true;
+    }
+
+    // ---- 说话 ----
+    const talk = document.createElement('div'); let talkEnd = 0; talk.setAttribute('role', 'status');
+    talk.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;max-width:220px;padding:2px 10px;background:#fdf4e6;color:#17121a;border:3px solid #17121a;font-size:14px;line-height:1.5;pointer-events:none;z-index:2147483002;'; document.body.append(talk);
+    function bubble(text, ms = 2600) { talk.textContent = text || ''; talk.style.visibility = text ? '' : 'hidden'; talkEnd = text ? now + ms : 0; }
+    function follow() {                       // 气泡跟着头走，不出屏幕
+      if (!talkEnd) return; if (now > talkEnd || act === 'doze') return bubble();
+      const w = talk.offsetWidth, cx = x + (dir > 0 ? 165 : W - 165) * scale, tx = Math.min(host.size().w - w - 6, Math.max(6, cx - w / 2));
+      talk.style.transform = `translate(${Math.round(tx)}px, ${Math.round(Math.max(4, y - up + 30 * scale - talk.offsetHeight))}px)`;
     }
     function arrive() {
+      if (hunt) return hunt.list.length ? pursue() : emote(['smug', 500]);
+      if (home && !gone && !called) return goHome();
+      if (gone === 'going') { hide(); return onEvent('left'); }
+      if (gone === 'back') { gone = null; seen(true); touched = now; const s = after; after = null; return s ? emote(...s) : idle(); }
       if (food?.down) return goEat();
       if (called) { called = false; return emote(['meow', 700], ['happy', 1300]); }
-      if (act === 'run' && laps > 0 && !play && !stay) return dash(laps);
+      if (act === 'pounce' && laps > 0 && !play && !stay) return dash(laps);
       idle(Math.random() < .5 ? 1 : 2);
     }
     function nap() { face(1); start('doze'); wakeAt = now + rand(25, 60) * 1000; }
@@ -128,7 +194,7 @@
     }
     function dropFood(dt) {
       if (!food || food.down) return;
-      const ground = host.size().h - (fish.h + 3) * scale; food.v += 1800 * dt / 1000; food.y += food.v * dt / 1000;
+      const ground = floor() + (FOOT - fish.h - 3) * scale; food.v += 1800 * dt / 1000; food.y += food.v * dt / 1000;
       food.y = Math.min(food.y, ground); food.down = food.y === ground;
       food.el.style.transform = `translate(${Math.round(food.x - fish.w * scale / 2)}px, ${Math.round(food.y)}px)`;
       if (food.down && /^(idle|walk|run|pounce|calm|butterfly|doze)$/.test(act)) goEat(); // 可能当场就吃掉，所以放最后
@@ -160,14 +226,15 @@
       else emote([Math.random() < .5 ? 'up' : 'big', 450]);
     }
     function next() {                         // 闲着的时候干点什么
-      called = false;
+      called = false; if (home && !hold && !hunt) return goHome();
       if (food?.down) return goEat();
-      if (hold) return idle();
-      const w = whim?.(x + W * scale / 2); if (w) return emote(...w);
+      if (hold || hunt) return idle();
+      const w = whim?.(x + W * scale / 2); if (w) { if (w.say) bubble(w.say); return emote(...w); }
       if (stay) return idle();
+      const put = perch > 0;                  // 你把它放在上面，它就不自己走开
       if (now - touched > (typeof napAfter === 'function' ? napAfter() : napAfter) * 1000) { touched = now; return nap(); }
       const r = Math.random();
-      if (r < .5) walk(); else if (r < .56) dash(); else if (r < .7) { face(1); start('butterfly'); } else idle();
+      if (r < .5) put ? idle() : walk(); else if (r < .56) put ? idle() : dash(); else if (r < .7) { face(1); start('butterfly'); } else idle();
     }
 
     function ended() {                        // 一个动作播完了
@@ -182,6 +249,7 @@
     }
     function advance() {
       frame++;
+      if (act === 'pounce' && hunt) sweep();
       if (act === 'pounce' && play) { target = under(); if (Math.abs(target - x) > 2) face(target > x ? 1 : -1); }
       if ((act === 'walk' || act === 'run' || act === 'pounce') && step(anims[act].step * scale)) return; // 一帧挪一步，脚不打滑
       if (act === 'doze' && frame === SLEEP[1] && now < wakeAt) frame = SLEEP[0];
@@ -195,32 +263,37 @@
       return JUMP * scale * 4 * u * (1 - u);
     }
     function draw() {
-      const held = act === 'held' || act === 'fall', name = held ? 'hop' : act, f = held ? AIR : frame, k = act === 'calm' ? show[0][0] : '', key = name + f + dir + k;
+      const held = act === 'held' || act === 'fall', name = act === 'fall' ? 'hop' : act, f = act === 'fall' ? AIR : frame, k = act === 'calm' ? show[0][0] : '', shade = perch > 0 && !held && act !== 'hop', key = name + f + dir + k + shade;
       if (key === drawn || !img[name].complete || !img.faces.complete) return;
       drawn = key; const curl = act === 'doze' && frame >= CURL && frame < WAKE; if (curl !== lying) { lying = curl; layout(); }
       const a = anims[name], w = a.w || W, h = a.h || H;
       cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, raw.width, raw.height); cx.setTransform(dir, 0, 0, 1, padX + (dir > 0 ? 0 : W), padT);
+      if (shade) { cx.fillStyle = 'rgba(23,18,26,.26)'; for (const [l, t, w, h] of [[62, 221, 124, 2], [48, 223, 152, 4], [62, 227, 124, 2]]) cx.fillRect(l, t, w, h); } // 放在高处时脚下有影子
       cx.drawImage(img[name], f % cols * w, Math.floor(f / cols) * h, w, h, a.x || 0, (a.y || 0) + sink(), w, h);
       if (k) { const i = faceAt[dir < 0 && { left: 'right', right: 'left' }[k] || k]; // 图翻转时左右对调
         cx.drawImage(img.faces, i % cols * faces.w, Math.floor(i / cols) * faces.h, faces.w, faces.h, faces.x, faces.y + faces.dy[f], faces.w, faces.h); }
       out.clearRect(0, 0, cv.width, cv.height); out.drawImage(raw, 0, 0, cv.width, cv.height);
     }
     function tick(t) {
-      const dt = Math.min(100, t - (tick.last ?? t)); tick.last = t; now += dt; dropFood(dt); fly(dt);
+      const dt = Math.min(100, t - (tick.last ?? t)); tick.last = t; now += dt;
+      if (gone === 'away') return requestAnimationFrame(tick);
+      dropFood(dt); fly(dt);
       if (act === 'calm' && now >= showEnd) { show = show.slice(1); if (show.length) showEnd = now + show[0][1]; else { const f = frame; idle(); if (act === 'idle') frame = f; } }
       if (act === 'fall') {
         vy += 3000 * dt / 1000; y += vy * dt / 1000;
-        if (y >= floor()) { y = floor(); start('hop', LAND); }
+        if (vy > 0 && y >= floor()) { y = floor(); start('hop', LAND); }
         host.place(x, y);
-      } else if (act !== 'held') {
+      } else if (act === 'held') dangle(dt);
+      else {
         clock += dt;
-        while (act !== 'held' && clock >= anims[act].ms) { clock -= anims[act].ms; const a = act; advance(); if (act !== a) { clock = 0; break; } }
+        while (act !== 'held' && clock >= pace()) { clock -= pace(); const a = act; advance(); if (act !== a) { clock = 0; break; } }
       }
       const h = lift(); if (h !== up) { up = h; host.place(x, y - up); }
-      draw(); requestAnimationFrame(tick);
+      follow(); draw(); requestAnimationFrame(tick);
     }
 
     function poke() {                         // 点一下：睡着就叫醒，平时蹦一下，连点五下炸毛
+      if (hunt) return;                       // 抓老鼠时点歪了不算
       touched = now; clicks = clicks.filter(t => now - t < 2500); clicks.push(now);
       if (act === 'doze') { clicks = []; if (frame < WAKE) start('doze', WAKE); }
       else if (clicks.length >= 5) { clicks = []; start('arch'); onEvent('angry'); }
@@ -239,7 +312,7 @@
     });
     function pat() { touched = now; clicks = []; emote(...(onEvent('pat') || [['happy', 1800]])); }
     function stroke(e) {                      // 鼠标在身上来回蹭就是摸
-      if (e.pointerType === 'touch' || !/^(idle|walk|run|pounce|calm|butterfly)$/.test(act) || food?.down) return;
+      if (hunt || e.pointerType === 'touch' || !/^(idle|walk|run|pounce|calm|butterfly)$/.test(act) || food?.down) return;
       rub.d = now - rub.t > 400 ? 0 : rub.d + Math.hypot(e.movementX, e.movementY); rub.t = now;
       if (rub.d < 260 * scale) return;
       rub.d = 0; if (act === 'calm' && show[0][0] === 'happy') { showEnd = now + 1800; onEvent('pat'); } else pat();
@@ -249,13 +322,13 @@
       if (!drag || e.pointerId !== drag.id) return;
       const p = host.point(e), dx = p.x - drag.p.x, dy = p.y - drag.p.y;
       if (!drag.moved && Math.hypot(dx, dy) < 5) return;
-      if (!drag.moved) { y -= up; up = 0; Object.assign(drag, { moved: true, x, y }); start('held'); hits.forEach(h => h.style.cursor = 'grabbing'); }
-      x = clampX(drag.x + dx); y = Math.min(floor(), Math.max(-40 * scale, drag.y + dy)); host.place(x, y);
+      if (!drag.moved) { y -= up; up = 0; bubble(); Object.assign(drag, { moved: true, off: { x: x - p.x + (dir > 0 ? NAPE[0] : W - NAPE[0]) * scale, y: y - p.y + NAPE[1] * scale } }); swing = 0; spin = 28; home = null; heldAt = now; start('held', 2); onEvent('lift'); hits.forEach(h => h.style.cursor = 'grabbing'); }
+      drag.q = p;
     });
     const drop = e => {
       if (!drag || e.pointerId !== drag.id) return;
       const moved = drag.moved; drag = null; hits.forEach(h => h.style.cursor = 'grab');
-      if (moved) { touched = now; vy = 0; start('fall'); } else if (e.type === 'pointerup') poke();
+      if (moved) { touched = now; vy = 0; settle(); } else if (e.type === 'pointerup') poke();
     };
     el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) poke(); } });
@@ -263,12 +336,13 @@
 
     const img = {};
     for (const [k, a] of Object.entries({ ...anims, faces, fish, toy })) { img[k] = new Image(); img[k].src = /^data:/.test(a.src) ? a.src : base + a.src; }
-    fit(); x = clampX(maxX() * .3); y = floor(); layout(); idle(); requestAnimationFrame(tick);
+    fit(); x = clampX(maxX() * (spot?.x ?? .3)); y = floor(); layout(); idle(); requestAnimationFrame(tick);
 
     return {
       el,
       do(name, at) {                          // walk / run / hop / butterfly / doze / arch / idle / feed / pat / tease / come
-        if (drag || act === 'fall' || ((food || play) && name !== 'feed')) return false;
+        if (hunt || gone || drag || act === 'fall' || ((food || play) && name !== 'feed')) return false;
+        if (/^(come|walk|run|doze)$/.test(name)) home = null;
         if (name === 'feed') return feed(at);
         if (name === 'come') return come(at);
         if (name === 'tease') return tease();
@@ -276,11 +350,19 @@
         if (name === 'walk') walk(); else if (name === 'run') dash(); else if (name === 'doze') nap(); else if (name === 'butterfly') { face(1); start(name); }
         else if (name === 'idle') idle(); else if (anims[name]) start(name);
       },
-      emote(key, ms = 3000) { if (drag || act === 'fall' || food || play || !(key in faceAt)) return false; touched = now; emote([key, ms]); return true; },
-      steps(s) { if (/^(idle|walk|run|pounce)$/.test(act)) emote(...s); },
-      set stay(v) { stay = v; if (v && (act === 'walk' || act === 'run' || act === 'pounce') && !food && !play) idle(); }, // 待着别动：不自己散步，点它还有反应
-      set hold(v) { hold = v; if (v && (act === 'walk' || act === 'run' || act === 'pounce') && !food && !play) { laps = 0; idle(); } }, // 菜单开着时先站住
-      get state() { return { act, up, show: act === 'calm' ? show[0][0] : null, food: !!food, play: !!play, frame, x, y, dir, scale, floor: floor(), maxX: maxX() }; },
+      hunt: {
+        start(caught) { if (hunt || gone || drag || food || play || act === 'held' || act === 'fall') return false; laps = 0; called = false; hunt = { list: [], caught }; seen(true); touched = now; home ||= { x, perch, dir }; if (perch) { perch = 0; vy = 0; start('fall'); } else idle(); return true; },
+        prey(m) { if (!hunt) return; hunt.list.push(m); if (/^(idle|calm)$/.test(act)) pursue(); },
+        end() { hunt = null; seen(true); touched = now; if (act === 'pounce') idle(); },
+        mid: () => x + W * scale / 2,
+      },
+      leave, back, say: bubble, away: hide,       // 跑出屏幕、跑回来、说句话、直接不在
+      emote(key, ms = 3000) { if (hunt || gone || drag || act === 'fall' || food || play || !(key in faceAt)) return false; touched = now; emote([key, ms]); return true; },
+      steps(s) { if (!gone && !hunt && /^(idle|walk|run|pounce)$/.test(act)) emote(...s); },
+      set stay(v) { stay = v; if (v && !gone && (act === 'walk' || act === 'run' || act === 'pounce') && !food && !play) idle(); }, // 待着别动：不自己散步，点它还有反应
+      set hold(v) { hold = v; if (v && !gone && (act === 'walk' || act === 'run' || act === 'pounce') && !food && !play) { laps = 0; idle(); } }, // 菜单开着时先站住
+      get spot() { return { x: maxX() ? x / maxX() : 0, up: perch }; },
+      get state() { return { act, perch, gone, says: talkEnd ? talk.textContent : null, up, show: act === 'calm' ? show[0][0] : null, food: !!food, play: !!play, frame, x, y, dir, scale, floor: floor(), maxX: maxX() }; },
     };
   };
 })();
