@@ -2,7 +2,7 @@
 
 用我家猫「基米」做的像素风桌宠。先做网页版，之后再用 Tauri 放到桌面上。
 
-在线看表情：<https://0use-te.github.io/jimi-pet/>
+在线看表情：<https://0use.net/jimi-pet/>
 
 ![基米的全部表情](docs/faces.png)
 
