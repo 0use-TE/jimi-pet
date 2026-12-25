@@ -12,7 +12,7 @@ window.JIMI_SPRITES = {
   "walk": {
    "src": "sprites/walk.png",
    "n": 12,
-   "ms": 80
+   "ms": 40
   },
   "hop": {
    "src": "sprites/hop.png",

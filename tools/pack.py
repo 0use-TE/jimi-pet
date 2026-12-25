@@ -10,6 +10,7 @@ import anim
 from anim import EL, ER, REPO, tau
 
 COLS = 8
+anim.LIFT = 0
 
 
 def doze():

@@ -470,16 +470,17 @@ def _():
         q = (p - .5) * 2; return -D * cos(q * pi), L * sin(q * pi)
     for i in range(n):
         p = i / n; f = new(); f.head(0, rnd(.9 * sin(p * tau * 2 + .8))); f.tail(6, p * tau)
-        f.legs(FL=leg(p), HR=leg(p + .08, 4, 3), FR=leg(p + .5), HL=leg(p + .58)); f.squash(1 if sin(p * tau * 2) > .2 else 0, ((122, 160),)); yield f, 80
+        f.legs(FL=leg(p), HR=leg(p + .08, 4, 3), FR=leg(p + .5), HL=leg(p + .58)); f.squash(1 if sin(p * tau * 2) > .2 else 0, ((122, 160),)); yield f, 40
 
+LIFT = 1                                          # 打包给桌宠时设为 0，腾空高度由 pet.js 控制
 @anim('hop', '开心蹦跳', 'body')
 def _():
     S = [(0, 0), (2, 0), (4, 0), (5, 0), (-3, 5), (-3, 13), (-2, 18), (0, 20), (0, 18), (-2, 12), (-2, 4), (5, 0), (4, 0), (2, 0), (0, 0), (0, 0)]
     for i, (s, h) in enumerate(S):
-        f = new(); f.joy(); f.blush(); f.smile_open() if h or s > 3 else f.w_mouth()
+        f = new(); f.joy(); f.smile_open() if h or s > 3 else f.w_mouth()
         f.ears((2, 5) if h and i < 8 else (0, 0), (2, 5) if h and i < 8 else (0, 0)); f.tail(8, i / len(S) * tau)
         if h: u = min(1, h / 12); f.legs(FL=(4 * u, 4 * u), FR=(4 * u, 4 * u), HL=(-5 * u, 2 * u), HR=(-5 * u, 2 * u))
-        f.head(0, 1 if s > 3 else 0); f.squash(s, ((122, 164),)); f.move(0, -h); yield f, 60
+        f.head(0, 1 if s > 3 else 0); f.squash(s, ((122, 164),)); f.move(0, -h * LIFT); yield f, 60
 
 def butterfly(f, x, y, op):
     w = (5, 3)[op]

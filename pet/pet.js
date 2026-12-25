@@ -7,6 +7,7 @@
   const STEP = 20 / 12;             // 散步每帧走的格数，和步幅一致，脚不打滑
   const SLEEP = [20, 40], WAKE = 40; // 打瞌睡：循环段、惊醒段
   const LAND = 11, AIR = 6;         // 蹦跳：落地段、腾空那一帧
+  const JUMP = 60, UP = 4;          // 跳多高（格）、从第几帧离地
   const HIT = [[108, 44, 106, 104, '40%'], [52, 105, 160, 112, '30%'], [18, 30, 72, 124, '45%']]; // 头、身体、尾巴
 
   function webHost(el) {
@@ -36,7 +37,7 @@
 
     let scale = 1, x = 0, y = 0, dir = 1, vy = 0;
     let act = 'idle', frame = 0, clock = 0, loops = 1, target = 0, wakeAt = 0, touched = 0, now = 0;
-    let drag = null, clicks = [], drawn = '', stay = false;
+    let drag = null, clicks = [], drawn = '', stay = false, up = 0;
 
     const floor = () => host.size().h - FOOT * scale;
     const maxX = () => Math.max(0, host.size().w - W * scale);
@@ -91,6 +92,11 @@
       if (frame >= anims[act].n) ended();
     }
 
+    function lift() {                         // 跳起来离地多高，抛物线
+      if (act !== 'hop' || frame < UP || frame >= LAND) return 0;
+      const u = (frame - UP + clock / anims.hop.ms) / (LAND - UP);
+      return JUMP * scale * 4 * u * (1 - u);
+    }
     function draw() {
       const held = act === 'held' || act === 'fall', name = held ? 'hop' : act, f = held ? AIR : frame, key = name + f + dir;
       if (key === drawn || !img[name].complete) return;
@@ -107,6 +113,7 @@
         clock += dt;
         while (act !== 'held' && clock >= anims[act].ms) { clock -= anims[act].ms; const a = act; advance(); if (act !== a) { clock = 0; break; } }
       }
+      const h = lift(); if (h !== up) { up = h; host.place(x, y - up); }
       draw(); requestAnimationFrame(tick);
     }
 
@@ -125,7 +132,7 @@
       if (!drag || e.pointerId !== drag.id) return;
       const p = host.point(e), dx = p.x - drag.p.x, dy = p.y - drag.p.y;
       if (!drag.moved && Math.hypot(dx, dy) < 5) return;
-      if (!drag.moved) { Object.assign(drag, { moved: true, x, y }); start('held'); hits.forEach(h => h.style.cursor = 'grabbing'); }
+      if (!drag.moved) { y -= up; up = 0; Object.assign(drag, { moved: true, x, y }); start('held'); hits.forEach(h => h.style.cursor = 'grabbing'); }
       x = clampX(drag.x + dx); y = Math.min(floor(), Math.max(-40 * scale, drag.y + dy)); host.place(x, y);
     });
     const drop = e => {
@@ -150,7 +157,7 @@
         else if (name === 'idle') idle(); else if (anims[name]) start(name);
       },
       set stay(v) { stay = v; if (v && act === 'walk') idle(); }, // 待着别动：不自己散步，点它还有反应
-      get state() { return { act, frame, x, y, dir, scale, floor: floor(), maxX: maxX() }; },
+      get state() { return { act, up, frame, x, y, dir, scale, floor: floor(), maxX: maxX() }; },
     };
   };
 })();
