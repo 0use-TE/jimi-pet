@@ -3,11 +3,13 @@
 // 行为都在这里；“待在哪、怎么挪”交给 host。网页里挪的是元素，
 // 以后做 Tauri 版只要换一个 host，改成挪窗口。
 (() => {
-  const FOOT = 219;                 // 脚底在图里的行，贴着地面
-  const SLEEP = [20, 40], WAKE = 40; // 打瞌睡：循环段、惊醒段
+  const FOOT = 224;                 // 脚底在图里的行，贴着地面
+  const CURL = 12, SLEEP = [14, 46], WAKE = 46; // 打瞌睡：从哪帧开始蜷着、呼吸循环段、惊醒段
   const LAND = 11, AIR = 6;         // 蹦跳：落地段、腾空那一帧
   const JUMP = 60, UP = 4;          // 跳多高（格）、从第几帧离地
-  const HIT = [[108, 44, 106, 104, '40%'], [52, 105, 160, 112, '30%'], [18, 30, 72, 124, '45%']]; // 头、身体、尾巴
+  const HIT = [[108, 44, 106, 104, '40%'], [52, 105, 160, 119, '30% 30% 6% 6%'], [18, 30, 72, 124, '45%']]; // 头、身体、尾巴
+  const SINK = 10;                  // 肚子底是圆的，蜷着睡时放低几格，趴实在任务栏上
+  const HIT_CURL = [[108, 83, 118, 92, '40%'], [26, 109, 196, 114, '45%'], [0, 0, 0, 0, '0']]; // 蜷着睡的时候：头、身体
 
   function webHost(el, ground) {            // ground：底下留多高（比如任务栏），猫站在它上面
     el.style.position = 'fixed'; el.style.left = el.style.top = '0'; el.style.zIndex = '2147483000';
@@ -29,7 +31,7 @@
     // 有的动作（比如尾巴往后飘）比普通一格大，画布四周留出空，猫的位置不变
     const box = Object.values(anims).map(a => ({ x: a.x || 0, y: a.y || 0, w: a.w || W, h: a.h || H })), most = f => Math.max(0, ...box.map(f));
     const padX = most(a => Math.max(-a.x, a.x + a.w - W)), padT = most(a => -a.y), padB = most(a => a.y + a.h - H);
-    raw.width = W + 2 * padX; raw.height = H + padT + padB;
+    raw.width = W + 2 * padX; raw.height = H + padT + Math.max(padB, SINK);
     cv.style.cssText = 'position:absolute;max-width:none;'; el.append(cv);
     // 用 Tab 键选中时，头顶出现一个小箭头；用鼠标点、拎都不出现
     const mark = document.createElement('div'); let tab = false; mark.hidden = true;
@@ -43,7 +45,7 @@
     });
     const host = makeHost(el, ground);
 
-    let scale = 1, soft = false, x = 0, y = 0, dir = 1, vy = 0;
+    let scale = 1, soft = false, lying = false, x = 0, y = 0, dir = 1, vy = 0;
     let act = 'idle', frame = 0, clock = 0, loops = 1, target = 0, wakeAt = 0, touched = 0, now = 0;
     let drag = null, clicks = [], drawn = '', stay = false, hold = false, called = false, up = 0;
     let show = [], showEnd = 0, food = null, play = null, laps = 0, rub = { d: 0, t: 0 };
@@ -64,10 +66,11 @@
       if (!drag && act !== 'fall') y = floor();
       layout();
     }
+    const sink = () => lying ? Math.min(SINK, Math.floor(ground / scale)) : 0; // 底下没有任务栏就不放低，免得被屏幕切掉
     function layout() {
-      HIT.forEach(([l, t, w, h], i) => {
+      (lying ? HIT_CURL : HIT).forEach(([l, t, w, h], i) => {
         const s = hits[i].style; s.left = (dir > 0 ? l : W - l - w) * scale + 'px';
-        s.top = t * scale + 'px'; s.width = w * scale + 'px'; s.height = h * scale + 'px';
+        s.top = (t + sink()) * scale + 'px'; s.width = w * scale + 'px'; s.height = h * scale + 'px';
       });
       host.place(x, y);
     }
@@ -119,7 +122,7 @@
       const c = document.createElement('img'), w = fish.w * scale, all = host.size().w; c.src = img.fish.src; c.alt = '';
       c.style.cssText = `position:fixed;left:0;top:0;width:${w}px;image-rendering:${soft ? 'auto' : 'pixelated'};pointer-events:none;z-index:2147482999;`; document.body.append(c);
       let fx = at === undefined ? 0 : Math.min(all - w, Math.max(w, at));
-      const me = x + W * scale / 2, far = 900 * scale; // 随便掉的时候别太远，也别砸在头上
+      const me = x + W * scale / 2, far = 700 * scale; // 随便掉的时候别太远，也别砸在头上
       if (at === undefined) do fx = rand(Math.max(w, me - far), Math.min(all - w, me + far)); while (all > 700 && Math.abs(fx - me) < 200 * scale);
       food = { el: c, x: fx, y: -40, v: 0, down: false }; touched = now; return true;
     }
@@ -194,9 +197,10 @@
     function draw() {
       const held = act === 'held' || act === 'fall', name = held ? 'hop' : act, f = held ? AIR : frame, k = act === 'calm' ? show[0][0] : '', key = name + f + dir + k;
       if (key === drawn || !img[name].complete || !img.faces.complete) return;
-      drawn = key; const a = anims[name], w = a.w || W, h = a.h || H;
+      drawn = key; const curl = act === 'doze' && frame >= CURL && frame < WAKE; if (curl !== lying) { lying = curl; layout(); }
+      const a = anims[name], w = a.w || W, h = a.h || H;
       cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, raw.width, raw.height); cx.setTransform(dir, 0, 0, 1, padX + (dir > 0 ? 0 : W), padT);
-      cx.drawImage(img[name], f % cols * w, Math.floor(f / cols) * h, w, h, a.x || 0, a.y || 0, w, h);
+      cx.drawImage(img[name], f % cols * w, Math.floor(f / cols) * h, w, h, a.x || 0, (a.y || 0) + sink(), w, h);
       if (k) { const i = faceAt[dir < 0 && { left: 'right', right: 'left' }[k] || k]; // 图翻转时左右对调
         cx.drawImage(img.faces, i % cols * faces.w, Math.floor(i / cols) * faces.h, faces.w, faces.h, faces.x, faces.y + faces.dy[f], faces.w, faces.h); }
       out.clearRect(0, 0, cv.width, cv.height); out.drawImage(raw, 0, 0, cv.width, cv.height);

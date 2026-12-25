@@ -11,6 +11,7 @@
 ## 现在有什么
 
 - `art/stand.png`：站姿本体
+- `art/sleep.png`：蜷着睡觉的图，横着 4 格是呼吸，由 `tools/sleep.py` 用站姿原图拼成（多需要一个 scipy）
 - `art/head.png`：头部底图，所有表情都从它生成
 - `faces/`：36 个表情，都是 132×128 的透明底 PNG，位置对齐，可以直接互相切换
 - `tools/faces.py`：生成表情的脚本，同时生成网页用的清单 `faces/faces.json`

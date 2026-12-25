@@ -16,17 +16,23 @@ anim.LIFT = 0
 
 
 def doze():
-    """打瞌睡拆成三段：0~19 睡着，20~39 循环着睡，40~53 惊醒。"""
-    D = [(0, 'd')] * 4 + [(1, 'd')] + [(h, 's') for h in range(1, 8)] + [(h, 's') for h in (8, 8, 7, 7)] * 7
+    """打瞌睡分三段：0~11 站着犯困；12~45 蜷成一团，其中 14~45 循环呼吸；46~59 惊醒站起来。"""
+    curl = np.split(np.pad(np.array(Image.open(REPO / 'art/sleep.png').convert('RGBA')), ((anim.LEG, 0), (0, 0), (0, 0))), 4, 1); breath = lambda i: round(1.5 - 1.5 * math.cos(i / 32 * tau))
+    D = [(0, 'd')] * 4 + [(1, 'd')] + [(h, 's') for h in range(1, 8)] + [(2, 'z'), (1, 'z')] + [(breath(i), 'z') for i in range(32)]
     D += [(2, 'o'), (-3, 'o'), (-2, 'o')] + [(0, 'l')] * 4 + [(0, 'r')] * 4 + [(0, 'n')] * 3
     for i, (h, e) in enumerate(D):
         f = anim.new()
+        if e == 'z':
+            f.lie = True; f.g[:] = curl[h]
+            for k in (0, .5) if i >= 14 else ():      # 两个 Z 交替往上飘，猫是缩小显示的，字要大一点才看得清
+                u = ((i - 14) / 32 + k) % 1
+                if u < .88: f.glyph(f.Z, round(162 + 20 * u), round(68 - 46 * u), 'SHINE', 3 if u > .3 else 2, 2)
+            yield f, 100; continue
         if e == 'd': f.eyes(0, 2.4); f.lids(.5, -.16)
         elif e == 's': f.shut()
         elif e == 'o': f.ball(EL, (2.3, 3), (0, 0), 1); f.ball(ER, (2.3, 3), (0, 0), 1)
         elif e in 'lr': f.eyes(-3.6 if e == 'l' else 3.6, 0)
-        f.head(0, h); f.tail(4 if e in 'ds' else 7, (i / 20 if i < 40 else (i - 40) / 14) * tau)
-        if e == 's' and i > 9: f.zz((i - 10) / 20 % 1, 156, 38 + h, i < 20)
+        f.head(0, h); f.tail(4 if e in 'ds' else 7, (i / 20 if i < 12 else (i - 46) / 14) * tau)
         yield f, 100
 
 
@@ -56,18 +62,18 @@ def faces():
     toy = []
     for op in (0, 1): f = anim.new(); f.g[:] = 0; anim.butterfly(f, 160, 40, op); toy.append(f.g[32 - F.OY:48 - F.OY, 148 - F.OX:173 - F.OX])
     save(np.concatenate(toy, 1), 'toy')
-    return dict(src='sprites/faces.png', w=w, h=h, x=x0 - F.OX, y=y0 - F.OY, dy=[calm_shift(i) for i in range(40)],
+    return dict(src='sprites/faces.png', w=w, h=h, x=x0 - F.OX, y=y0 - F.OY - anim.LEG, dy=[calm_shift(i) for i in range(40)],
                 list=[dict(key=k, name=n, group=g) for k, n, g, _ in F.F]), dict(src='sprites/fish.png', w=c.shape[1], h=c.shape[0]), dict(src='sprites/toy.png', w=25, h=16)
 
 
 def frames(key):
     if key == 'calm':
         anim.stage('body'); out = []
-        for f, ms in calm(): anim.seal(f.g); anim.pinholes(f.g); out.append((f.g.copy(), ms))
+        for f, ms in calm(): anim.seal(f.g); anim.pinholes(f.g); out.append((anim.taller(f.g), ms))
         return out
-    if key != 'doze': return anim.render(key)
+    if key != 'doze': return [(anim.taller(g), ms) for g, ms in anim.render(key)]
     anim.stage('body'); out = []
-    for f, ms in doze(): anim.seal(f.g); anim.pinholes(f.g); out.append((f.g.copy(), ms))
+    for f, ms in doze(): anim.seal(f.g); anim.pinholes(f.g); out.append((f.g.copy() if getattr(f, 'lie', 0) else anim.taller(f.g), ms))
     return out
 
 

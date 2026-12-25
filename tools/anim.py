@@ -13,17 +13,50 @@ sys.path.insert(0, str(REPO / 'tools'))
 import faces as F
 from faces import EL, ER, NX, BIG, LOOK
 
+LEG = 5                                           # 桌宠的腿比原图长几格
 HEADART, STAND = F.HEAD, np.array(Image.open(REPO / 'art/stand.png').convert('RGBA'))
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau
 
 
 def stage(kind):
     """把 faces.py 的画布换成四周留了空的头 / 全身，坐标不变。"""
-    art, ox, oy, (l, t, r, b) = (HEADART, 92, 12, (20, 22, 20, 6)) if kind == 'head' else (STAND, 1, 5, (12, 26, 12, 4))
+    art, ox, oy, (l, t, r, b) = (HEADART, 92, 12, (20, 22, 20, 6)) if kind == 'head' else (STAND, 1, 5, (12, 26 + LEG, 12, 4))
     F.HEAD = np.pad(art, ((t, b), (l, r), (0, 0))); F.HH, F.WW = F.HEAD.shape[:2]
     F.OX, F.OY = ox - l, oy - t
     F.YY, F.XX = np.mgrid[F.OY:F.OY + F.HH, F.OX:F.OX + F.WW]
 
+
+def taller(g, n=LEG, a=169, b=181):
+    """腿拉长 n 格：a~b 行之间是小腿，均匀拉长；爪子不动，上面整体抬高。两腿之间垂下来的肚子毛不拉，整块上移。"""
+    a, b = a - F.OY, b - F.OY; H = len(g); r = np.arange(H); on = g[..., 3] > 0; assert not on[:n].any(), '头顶没有地方了'
+    rows = np.where(r >= b, r, np.where(r >= a - n, a + (r - (a - n)) * (b - a) / (b - a + n), r + n)).astype(int); out = g[np.clip(rows, 0, H - 1)]
+    for x in np.nonzero(on[a - 1] & ~on[a:b].all(0))[0]:
+        e = a + int(np.argmin(on[a:b, x])); low = a - n + math.ceil((e - a) * (b - a + n) / (b - a)); out[:e - n, x] = g[n:e, x]; out[e - n:low, x] = 0
+    m = out[..., 3] > 0; fur = m & ~np.any([(out[..., :3] == F.C[c]).all(-1) for c in ('K', 'K1', 'K14')], axis=0); edge = F.Face.grow(fur, 1) & ~m; edge[:a - n - 4] = edge[b + 4:] = False
+    out[edge] = (*F.C['K'], 255); neat(out, a - n - 4, b + 8); return out
+
+def neat(g, top, end):
+    """腿这一段：两条腿挨得很近时，中间的黑缝收成两格宽的一条线；掉在外面的碎点擦掉。"""
+    dark = (g[..., 3] > 0) & np.any([(g[..., :3] == F.C[c]).all(-1) for c in ('K', 'K1', 'K14')], axis=0); fur = (g[..., 3] > 0) & ~dark; rim = F.Face.grow(g[..., 3] == 0, 2)      # rim：外圈描边，不动
+    for y in range(top, end):
+        x = 1
+        while x < g.shape[1] - 1:
+            if not dark[y, x]: x += 1; continue
+            e = x
+            while e < g.shape[1] - 1 and dark[y, e]: e += 1
+            if e - x > 3 and fur[y, x - 1] and fur[y, e] and not rim[y, x:e].any(): g[y, x:e - 2] = g[y, x - 1]
+            x = e
+    on = g[..., 3] > 0; seen = np.zeros_like(on)
+    for y, x in zip(*np.nonzero(on[top:end])):
+        y += top
+        if seen[y, x]: continue
+        blob, todo = [], [(y, x)]; seen[y, x] = True
+        while todo:
+            v, u = todo.pop(); blob.append((v, u))
+            for q in range(max(v - 1, 0), min(v + 2, on.shape[0])):
+                for r in range(max(u - 1, 0), min(u + 2, on.shape[1])):
+                    if on[q, r] and not seen[q, r]: seen[q, r] = True; todo.append((q, r))
+        if len(blob) < 30: g[tuple(np.array(blob).T)] = 0
 
 def clamp(v): return np.clip(v, 0, 1)
 def rnd(v): return np.floor(np.asarray(v, float) + .5).astype(int)
