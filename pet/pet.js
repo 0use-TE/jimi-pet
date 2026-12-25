@@ -97,7 +97,7 @@
     }
     function face(d) { if (d !== dir) { dir = d; layout(); } }
     function start(name, from = 0) { act = name; frame = from; clock = 0; }
-    function idle(n = 1) { start('idle'); loops = n; if (play && !drag) chase(); else if (hunt?.list.length && !drag) pursue(); else if (home && !hunt && !hold && !drag) goHome(); }
+    function idle(n = 1) { start('idle'); loops = n; if (wild && !hold && !drag) { wild = false; if (!perch && !stay && !home) return dash(4); } if (play && !drag) chase(); else if (hunt?.list.length && !drag) pursue(); else if (home && !hunt && !hold && !drag) goHome(); }
 
     function walk() {
       const room = maxX(); if (room < 40) return idle();
@@ -180,23 +180,24 @@
       go(Math.abs(target - x) > 60 * scale ? 'pounce' : 'walk');
     }
     function eat() {
-      face(food.dir); food.el.remove(); food = null; touched = now;
-      onEvent('eat'); emote(['fish', 1400], ['chew', 2200], ['lick', 700], ['happy', 1300]);
+      const f = food.item; face(food.dir); food.el.remove(); food = null; touched = now; wild = !!f?.wild;
+      onEvent('eat', f); emote(...(f?.steps || [['fish', 1400], ['chew', 2200], ['lick', 700], ['happy', 1300]]));
     }
-    function feed(at) {                       // 从上面掉一条小鱼干
+    let wild = false;                         // 吃了猫薄荷，等表情做完就疯跑
+    function feed(at, item) {                 // 从上面掉一条小鱼干，或者 item 这样吃的：{ src, w, h, steps }，一格 2 像素
       if (food || play) return false;
-      const c = document.createElement('img'), w = fish.w * scale, all = host.size().w; c.src = img.fish.src; c.alt = '';
-      c.style.cssText = `position:fixed;left:0;top:0;width:${w}px;image-rendering:${soft ? 'auto' : 'pixelated'};pointer-events:none;z-index:2147482999;`; document.body.append(c);
+      const c = document.createElement('img'), w = item ? item.w * 2 : fish.w * scale, all = host.size().w; c.src = item ? item.src : img.fish.src; c.alt = '';
+      c.style.cssText = `position:fixed;left:0;top:0;width:${w}px;image-rendering:${soft && !item ? 'auto' : 'pixelated'};pointer-events:none;z-index:2147482999;`; document.body.append(c);
       let fx = at === undefined ? 0 : Math.min(all - w, Math.max(w, at));
       const me = x + W * scale / 2, far = 700 * scale; // 随便掉的时候别太远，也别砸在头上
       if (at === undefined) do fx = rand(Math.max(w, me - far), Math.min(all - w, me + far)); while (all > 700 && Math.abs(fx - me) < 200 * scale);
-      food = { el: c, x: fx, y: -40, v: 0, down: false }; touched = now; return true;
+      food = { el: c, item, w, h: item ? item.h * 2 : fish.h * scale, x: fx, y: -40, v: 0, down: false }; touched = now; return true;
     }
     function dropFood(dt) {
       if (!food || food.down) return;
-      const ground = floor() + (FOOT - fish.h - 3) * scale; food.v += 1800 * dt / 1000; food.y += food.v * dt / 1000;
+      const ground = floor() + (FOOT - (food.item ? 0 : 3)) * scale - food.h; food.v += 1800 * dt / 1000; food.y += food.v * dt / 1000;
       food.y = Math.min(food.y, ground); food.down = food.y === ground;
-      food.el.style.transform = `translate(${Math.round(food.x - fish.w * scale / 2)}px, ${Math.round(food.y)}px)`;
+      food.el.style.transform = `translate(${Math.round(food.x - food.w / 2)}px, ${Math.round(food.y)}px)`;
       if (food.down && /^(idle|walk|run|pounce|calm|butterfly|doze)$/.test(act)) goEat(); // 可能当场就吃掉，所以放最后
     }
     function tease(ms = 20000) {              // 蝴蝶跟着鼠标飞，它追着扑
@@ -340,10 +341,10 @@
 
     return {
       el,
-      do(name, at) {                          // walk / run / hop / butterfly / doze / arch / idle / feed / pat / tease / come
+      do(name, at, item) {                          // walk / run / hop / butterfly / doze / arch / idle / feed / pat / tease / come
         if (hunt || gone || drag || act === 'fall' || ((food || play) && name !== 'feed')) return false;
         if (/^(come|walk|run|doze)$/.test(name)) home = null;
-        if (name === 'feed') return feed(at);
+        if (name === 'feed') return feed(at, item);
         if (name === 'come') return come(at);
         if (name === 'tease') return tease();
         touched = now; if (name === 'pat') return pat();

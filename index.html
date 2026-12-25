@@ -57,6 +57,8 @@ canvas { display: block; }
 .menu > button { width: 100%; min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 3px 10px; text-align: left; }
 .menu > button:hover, .menu > button:focus-visible, .menu > button[aria-expanded=true] { background: var(--cream); outline: 0; box-shadow: inset 4px 0 var(--ink); }
 .menu > button em { margin-left: auto; font-style: normal; opacity: .75; }
+.menu .ico { flex: none; width: 48px; height: 28px; display: grid; place-items: center; } .menu .ico canvas { zoom: 2; image-rendering: pixelated; }
+.menu > button.dim { opacity: .5; }
 .menu hr { border: 0; border-top: 2px solid var(--cream); margin: 6px 4px; }
 .stats { padding: 4px 10px 6px; }
 .stats strong { display: flex; justify-content: space-between; margin-bottom: 4px; }
@@ -87,6 +89,7 @@ canvas { display: block; }
 <script src="sprites.js"></script>
 <script src="pet.js"></script>
 <script src="care.js"></script>
+<script src="food.js"></script>
 <script src="hunt.js"></script>
 <script src="desktop.js"></script>
 </body>
