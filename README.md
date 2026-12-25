@@ -2,6 +2,8 @@
 
 用我家猫「基米」做的像素风桌宠。先做网页版，之后再用 Tauri 放到桌面上。
 
+在线看表情：<https://0use-te.github.io/jimi-pet/>
+
 ![基米的全部表情](docs/faces.png)
 
 ## 现在有什么
@@ -9,7 +11,8 @@
 - `art/stand.png`：站姿本体
 - `art/head.png`：头部底图，所有表情都从它生成
 - `faces/`：36 个表情，都是 132×128 的透明底 PNG，位置对齐，可以直接互相切换
-- `tools/faces.py`：生成表情的脚本
+- `tools/faces.py`：生成表情的脚本，同时生成网页用的清单 `faces/faces.json`
+- `index.html`：表情展示页，推送到 `main` 后由 GitHub Actions 自动部署到 Pages
 
 放大显示时请用最近邻缩放（CSS：`image-rendering: pixelated`），否则像素会糊。
 
@@ -36,10 +39,10 @@ python3 tools/faces.py
 
 ## 还没做
 
-- 网页版桌宠
+- 会动的网页版桌宠（现在的网页只展示表情）
 - 坐、趴、睡等全身姿势和走路动画
 - Tauri 桌面版
 
 ## 素材说明
 
-站姿和头部底图由一张像素画参考图还原而来。公开发布前，需要先确认那张图的使用授权。
+站姿和头部底图由一张像素画参考图还原而来。

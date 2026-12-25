@@ -6,6 +6,7 @@
 
 用法：python3 tools/faces.py        需要 numpy 和 pillow
 """
+import json
 import math
 from pathlib import Path
 import numpy as np
@@ -328,4 +329,9 @@ def sheet(cols=6, z=2):
 if __name__ == '__main__':
     (ROOT / 'faces').mkdir(exist_ok=True); (ROOT / 'docs').mkdir(exist_ok=True)
     for k, *_r in F: build(k).save(ROOT / f'faces/{k}.png')
-    sheet().save(ROOT / 'docs/faces.png'); print(len(F), '个表情')
+    sheet().save(ROOT / 'docs/faces.png')
+    groups = {}                                       # 网页按这份清单显示表情
+    for k, n, g, _f in F: groups.setdefault(g, []).append({'key': k, 'name': n})
+    (ROOT / 'faces/faces.json').write_text(json.dumps([{'group': g, 'faces': v} for g, v in groups.items()], ensure_ascii=False, indent=1) + '\n')
+    t = Image.new('RGBA', (74, 40)); text(t, '基米', 37, 2, 34, 1); t.crop(t.getbbox()).save(ROOT / 'art/title.png')
+    print(len(F), '个表情')

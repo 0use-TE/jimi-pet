@@ -1,0 +1,176 @@
+[
+ {
+  "group": "日常",
+  "faces": [
+   {
+    "key": "normal",
+    "name": "平静"
+   },
+   {
+    "key": "big",
+    "name": "好奇"
+   },
+   {
+    "key": "sulk",
+    "name": "不爽"
+   },
+   {
+    "key": "speechless",
+    "name": "无语"
+   },
+   {
+    "key": "sideeye",
+    "name": "斜眼看你"
+   },
+   {
+    "key": "drowsy",
+    "name": "好困"
+   }
+  ]
+ },
+ {
+  "group": "开心",
+  "faces": [
+   {
+    "key": "happy",
+    "name": "舒服"
+   },
+   {
+    "key": "laugh",
+    "name": "大笑"
+   },
+   {
+    "key": "excited",
+    "name": "惊喜"
+   },
+   {
+    "key": "star",
+    "name": "星星眼"
+   },
+   {
+    "key": "heart",
+    "name": "爱心眼"
+   },
+   {
+    "key": "wink",
+    "name": "眨眼"
+   },
+   {
+    "key": "smug",
+    "name": "得意"
+   },
+   {
+    "key": "shy",
+    "name": "害羞"
+   }
+  ]
+ },
+ {
+  "group": "难过",
+  "faces": [
+   {
+    "key": "pity",
+    "name": "委屈"
+   },
+   {
+    "key": "teary",
+    "name": "泪汪汪"
+   },
+   {
+    "key": "cry",
+    "name": "大哭"
+   },
+   {
+    "key": "awkward",
+    "name": "尴尬"
+   }
+  ]
+ },
+ {
+  "group": "炸毛",
+  "faces": [
+   {
+    "key": "angry",
+    "name": "生气"
+   },
+   {
+    "key": "hiss",
+    "name": "哈气"
+   },
+   {
+    "key": "shock",
+    "name": "吓到"
+   },
+   {
+    "key": "dizzy",
+    "name": "晕了"
+   },
+   {
+    "key": "confused",
+    "name": "疑惑"
+   }
+  ]
+ },
+ {
+  "group": "吃喝玩睡",
+  "faces": [
+   {
+    "key": "meow",
+    "name": "喵"
+   },
+   {
+    "key": "lick",
+    "name": "馋了"
+   },
+   {
+    "key": "bleh",
+    "name": "略略略"
+   },
+   {
+    "key": "fish",
+    "name": "叼小鱼干"
+   },
+   {
+    "key": "chew",
+    "name": "嚼嚼嚼"
+   },
+   {
+    "key": "yawn",
+    "name": "打哈欠"
+   },
+   {
+    "key": "sleep",
+    "name": "睡着"
+   },
+   {
+    "key": "bubble",
+    "name": "睡出泡泡"
+   },
+   {
+    "key": "shades",
+    "name": "装酷"
+   }
+  ]
+ },
+ {
+  "group": "看方向",
+  "faces": [
+   {
+    "key": "left",
+    "name": "看左边"
+   },
+   {
+    "key": "right",
+    "name": "看右边"
+   },
+   {
+    "key": "up",
+    "name": "看上面"
+   },
+   {
+    "key": "down",
+    "name": "看下面"
+   }
+  ]
+ }
+]
