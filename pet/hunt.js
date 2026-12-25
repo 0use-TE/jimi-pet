@@ -46,7 +46,7 @@ window.createHunt = function (opt) {
     m.el.remove(); if (!game) return; game.n++; head();
     const t = make('plus', `left:${m.x}px;top:${innerHeight - ground - 60}px`); t.textContent = '+1'; game.layer.append(t); game.pluses.push({ t, age: 0 });
   }
-  function head() { game.text.textContent = `${game.left > 0 ? `剩 ${Math.ceil(game.left / 1000)} 秒` : '时间到'}　抓到 ${game.n} 只`; }
+  function head() { game.text.textContent = `${game.left > time - 3000 && !game.n ? '点老鼠！' : ''}${game.left > 0 ? `剩 ${Math.ceil(game.left / 1000)} 秒` : '时间到'}　抓到 ${game.n} 只`; }
   function tick(t) {
     if (!game) return; const dt = Math.min(100, t - (game.last ?? t)), g = game; g.last = t; // 切到别的标签页时会停住
     g.left = Math.max(0, g.left - dt); g.next -= dt;
@@ -63,7 +63,7 @@ window.createHunt = function (opt) {
   addEventListener('keydown', e => { if (e.key === 'Escape' && game) stop(false); });
 
   return {
-    get on() { return !!game; }, stop,
+    get on() { return !!game; }, stop, pic: () => draw('head'),
     start() {
       cat = opt.cat; if (game || !cat.start(caught)) return false;
       const layer = make('hunt'), bar = make('huntbar'), text = document.createElement('span'), quit = document.createElement('button'); quit.textContent = '结束'; quit.onclick = () => stop(false);

@@ -32,6 +32,7 @@ jobs:
           v=${GITHUB_SHA::7}
           sed -i -E "s/src=\"([a-z]+)\.js\"/src=\"\1.js?v=$v\"/" _site/index.html
           sed -i -E "s/\.png\"/.png?v=$v\"/g" _site/pet/sprites.js
+          sed -i -E "s/\.mp3'/.mp3?v=$v'/g" _site/pet/sound.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -18,7 +18,7 @@
 - `faces/`：36 个表情，都是 132×128 的透明底 PNG，位置对齐，可以直接互相切换
 - `tools/faces.py`：生成表情的脚本，同时生成网页用的清单 `faces/faces.json`
 - `index.html`：首页，一个模拟的电脑桌面，直接打开就能玩，推送到 `main` 后由 GitHub Actions 自动部署到 Pages。右键基米（手机上长按）打开菜单
-- `pet/`：桌宠的代码和图。`pet.js` 是猫的动作，`care.js` 是肚子、心情、亲密度和作息，`food.js` 是能买的吃的，`things.js` 是家具和纪念品的图，`home.js` 是猫窝、纸箱和毛线球，`sound.js` 是现算出来的叫声和呼噜，`hunt.js` 是抓老鼠小游戏，`desktop.js` 是桌面和菜单
+- `pet/`：桌宠的代码和图。`pet.js` 是猫的动作，`care.js` 是肚子、心情、亲密度和作息，`food.js` 是能买的吃的，`things.js` 是家具和纪念品的图，`home.js` 是猫窝、纸箱和毛线球，`sound.js` 是声音，录音在 `pet/sounds/`，`hunt.js` 是抓老鼠小游戏，`desktop.js` 是桌面和菜单
 - `tools/hat.py`：圣诞帽，并找出每一格里头的位置，由 `tools/pack.py` 调用
 - `tools/anim.py`、`tools/run.py`、`tools/pack.py`：生成动画、生成小跑、打包给桌宠用
 - `faces/index.html`：表情展示页，可以下载图片
@@ -67,5 +67,13 @@ python3 tools/faces.py
 - Tauri 桌面版
 
 ## 素材说明
+
+猫叫和呼噜都是真猫的录音，来自维基共享资源：
+
+- `pet/sounds/meow1.mp3`：[Meow.ogg](https://commons.wikimedia.org/wiki/File:Meow.ogg)，作者 Dcrosby（英文维基百科），[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)，剪短、降噪、调了音量
+- `pet/sounds/meow2.mp3` 到 `meow6.mp3`：[Felis silvestris catus meows.ogg](https://commons.wikimedia.org/wiki/File:Felis_silvestris_catus_meows.ogg)，作者 Tobias Puderer，[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)，剪成五声、调了音量
+- `pet/sounds/purr.mp3`：[Purring cat.oga](https://commons.wikimedia.org/wiki/File:Purring_cat.oga)，作者 Mysid，公有领域
+
+`meow1.mp3` 到 `meow6.mp3` 同样按 CC BY-SA 3.0 提供。
 
 站姿和头部底图由一张像素画参考图还原而来。

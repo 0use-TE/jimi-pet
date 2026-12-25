@@ -86,12 +86,12 @@ window.createCare = function (onChange, clock = () => Date.now()) {
     },
     whim(cat) {                               // 闲着的时候露个表情
       const r = Math.random();
-      if (s.full < 30 && r < .5 || meal() && s.full < 70 && r < .3) return line(pick([[['pity', 2500]], [['meow', 500], ['big', 400], ['meow', 700], ['pity', 1500]], [['lick', 1800]]]), .6, '饿。', '鱼呢？', '该吃饭了。');
-      if (s.mood < 30 && r < .5) return line([[pick(['sulk', 'sideeye', 'speechless']), 2500]], .5, '哼。', '不想理你。', '无聊。');
-      if (night() && r < .3) return line([['yawn', 1400], ['drowsy', 1800]], .4, '困了。', '你还不睡？');
+      if (s.full < 30 && r < .5 || meal() && s.full < 70 && r < .3) return line(pick([[['pity', 2500]], [['meow', 500], ['big', 400], ['meow', 700], ['pity', 1500]], [['lick', 1800]]]), .6, '喵呜……', '喵？', '喵！喵！');
+      if (s.mood < 30 && r < .5) return line([[pick(['sulk', 'sideeye', 'speechless']), 2500]], .5, '喵。', '哈……', '喵嗷。');
+      if (night() && r < .3) return line([['yawn', 1400], ['drowsy', 1800]], .4, '喵……', '呼……');
       if (mouse !== null && r < .15) return [[mouse < cat ? 'left' : 'right', 1500]]; // 看看你的鼠标在哪
-      if (level() > 1 && r > .9) return line(pick([[['heart', 1500]], [['star', 1500]], [['laugh', 1500]]]), .4, '喜欢你。', '陪我玩。', '嘿嘿。');
-      if (r < .3) return pick([[['up', 1200]], [['big', 1500]], [['yawn', 1400], ['drowsy', 1200]], [['wink', 900]], [['meow', 600]], [['smug', 1600]]].map(a => line(a, .2, '喵。', '在忙什么？', '有蝴蝶吗？')));
+      if (level() > 1 && r > .9) return line(pick([[['heart', 1500]], [['star', 1500]], [['laugh', 1500]]]), .4, '喵～', '咕噜咕噜', '喵喵～');
+      if (r < .3) return pick([[['up', 1200]], [['big', 1500]], [['yawn', 1400], ['drowsy', 1200]], [['wink', 900]], [['meow', 600]], [['smug', 1600]]].map(a => line(a, .2, '喵。', '喵？', '喵～')));
     },
   };
 };
