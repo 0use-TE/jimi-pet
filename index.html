@@ -17,7 +17,7 @@ h1 { margin: 0; }
 h1 img { width: 210px; }
 #big { width: 396px; max-width: 100%; }
 #name { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; }
-#save { color: var(--nose); font-weight: 700; padding: 10px 4px; text-underline-offset: 4px; }
+#save, #play { color: var(--nose); font-weight: 700; padding: 10px 4px; text-underline-offset: 4px; }
 #all { padding: 28px clamp(16px, 4vw, 56px) 56px; max-width: 1240px; }
 h2 { margin: 28px 0 8px; font-size: 20px; }
 h2:first-child { margin-top: 0; }
@@ -30,11 +30,11 @@ button[aria-pressed=true] { background: var(--cream); border-color: var(--ink); 
 @media (max-width: 899px) {
   main { display: block; }
   #now { height: auto; z-index: 1; display: grid; grid-template-columns: 132px minmax(0, 1fr); justify-content: start; justify-items: start; align-content: center; gap: 2px 20px; padding: 10px 16px; border-bottom: 3px solid var(--ink); }
-  #big { width: 132px; grid-row: 1 / 4; }
+  #big { width: 132px; grid-row: 1 / 5; }
   h1 { align-self: end; }
   h1 img { width: 70px; }
   #name { font-size: 22px; }
-  #save { padding: 8px 0; align-self: start; }
+  #save, #play { padding: 4px 0; align-self: start; }
   #all { padding-top: 20px; }
   .row { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   h2 { scroll-margin-top: 170px; }
@@ -48,6 +48,7 @@ button[aria-pressed=true] { background: var(--cream); border-color: var(--ink); 
     <img id="big" src="faces/normal.png" alt="基米：平静" width="132" height="128">
     <p id="name" aria-live="polite">平静</p>
     <a id="save" href="faces/normal.png" download="基米-平静.png">下载这张 PNG</a>
+    <a id="play" href="pet/">去玩桌宠</a>
   </section>
   <section id="all" aria-label="全部表情"></section>
 </main>

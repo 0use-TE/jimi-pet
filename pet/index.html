@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基米桌宠</title>
+<link rel="icon" href="../faces/happy.png">
+<style>
+:root { color-scheme: light; --sky: #8db3c7; --cream: #f4e3cd; --ink: #17121a; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--sky); color: var(--ink); font: 16px/1.6 "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; }
+main { padding: 32px clamp(16px, 4vw, 56px) 260px; }
+h1 { margin: 0 0 16px; }
+h1 img { display: block; width: 132px; height: auto; image-rendering: pixelated; }
+p { margin: 0 0 20px; max-width: 32em; }
+#do { display: flex; flex-wrap: wrap; gap: 10px; }
+button { font: inherit; font-weight: 700; color: inherit; background: var(--cream); border: 3px solid var(--ink); padding: 8px 16px; cursor: pointer; }
+button:hover { background: #fff6e8; }
+button[aria-pressed=true] { background: var(--ink); color: var(--cream); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#ground { position: fixed; inset: auto 0 0; height: 18px; background: var(--cream); }
+</style>
+</head>
+<body>
+<main>
+  <h1><img src="../art/title.png" alt="基米" width="66" height="33"></h1>
+  <p>点一下会跳，按住能拎起来，连点五下会炸毛。一分钟不理它就会睡着，点一下叫醒。</p>
+  <div id="do">
+    <button data-do="walk">散步</button>
+    <button data-do="hop">跳一下</button>
+    <button data-do="butterfly">看蝴蝶</button>
+    <button data-do="doze">打瞌睡</button>
+    <button data-do="arch">炸毛</button>
+    <button id="stay" aria-pressed="false">待着别动</button>
+  </div>
+</main>
+<div id="ground"></div>
+<script src="sprites.js"></script>
+<script src="pet.js"></script>
+<script>
+const jimi = createJimi();
+document.getElementById('do').addEventListener('click', e => { const k = e.target.dataset.do; if (k) jimi.do(k); });
+document.getElementById('stay').addEventListener('click', e => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); jimi.stay = on; });
+</script>
+</body>
+</html>
