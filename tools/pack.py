@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""把 6 个全身动画打包给桌宠用：每个动作一张 PNG（一行 8 帧），外加清单 pet/sprites.js。
+"""打包桌宠用的图：每个动作一张 PNG（一行 8 帧），36 个表情一张，外加清单 pet/sprites.js。
 
 用法：python3 tools/pack.py        需要 numpy 和 pillow
 """
 import json
+import math
 import numpy as np
 from PIL import Image
 import anim
@@ -28,28 +29,66 @@ def doze():
         yield f, 100
 
 
+def calm_shift(i): b = (1 - math.cos(i / 40 * tau * 2)) / 2; return int(anim.rnd(1.2 * b)) + int(anim.rnd(1.4 * b))
+
+def calm():
+    """和发呆一样呼吸、摇尾巴，但不眨眼不抖耳朵，表情贴在它上面。"""
+    for i in range(40):
+        b = (1 - math.cos(i / 40 * tau * 2)) / 2; f = anim.new(); f.head(0, anim.rnd(1.2 * b)); f.tail(7, i / 40 * tau)
+        f.squash(anim.rnd(1.4 * b), ((122, 162),)); yield f, 90
+
+
+BOX = (76, -10, 231, 134)                         # 表情贴片在全身坐标里的范围
+def faces():
+    """每个表情只留下和原图不同的像素。桌宠身上不要腮红。"""
+    anim.stage('body'); F = anim.F; blush = F.Face.blush; F.Face.blush = lambda *a, **k: None
+    x0, y0, x1, y1 = BOX; w, h = x1 - x0, y1 - y0; S = np.zeros((-(-len(F.F) // COLS) * h, COLS * w, 4), 'uint8'); base = F.HEAD
+    for i, (_k, _n, _g, fn) in enumerate(F.F):
+        f = anim.new(); fn(f); g = f.g.copy(); d = (g != base).any(-1); g[~d] = 0
+        cut = g[y0 - F.OY:y1 - F.OY, x0 - F.OX:x1 - F.OX]; assert (cut[..., 3] > 0).sum() == d.sum(), _k
+        S[i // COLS * h:(i // COLS + 1) * h, i % COLS * w:(i % COLS + 1) * w] = cut
+    F.Face.blush = blush; save(S, 'faces')
+    f = anim.new(); f.g[:] = 0; m = f.ell(166, 107, 15, 5.4); t = f.poly([(177, 105), (184, 105), (192, 99), (189, 107), (192, 115), (184, 109), (177, 109)])
+    f.blob(m | t, 'FISH', 2); f.put(m & (F.YY < 105), 'TEAR_LT'); f.put(m & (F.YY > 109), 'FISH_DK'); f.put(t & ~m & (F.XX > 185) & (F.YY > 109), 'FISH_DK'); f.put(f.box(156, 105, 158, 107), 'K')
+    f.put(f.pen([(162, 103), (163, 107), (162, 111)], 1) | f.pen([(170, 103), (170, 111)], 1) | f.pen([(175, 104), (175, 110)], 1), 'FISH_DK')
+    ys, xs = np.nonzero(f.g[..., 3]); c = f.g[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; save(c, 'fish')
+    toy = []
+    for op in (0, 1): f = anim.new(); f.g[:] = 0; anim.butterfly(f, 160, 40, op); toy.append(f.g[32 - F.OY:48 - F.OY, 148 - F.OX:173 - F.OX])
+    save(np.concatenate(toy, 1), 'toy')
+    return dict(src='sprites/faces.png', w=w, h=h, x=x0 - F.OX, y=y0 - F.OY, dy=[calm_shift(i) for i in range(40)],
+                list=[dict(key=k, name=n, group=g) for k, n, g, _ in F.F]), dict(src='sprites/fish.png', w=c.shape[1], h=c.shape[0]), dict(src='sprites/toy.png', w=25, h=16)
+
+
 def frames(key):
+    if key == 'calm':
+        anim.stage('body'); out = []
+        for f, ms in calm(): anim.seal(f.g); anim.pinholes(f.g); out.append((f.g.copy(), ms))
+        return out
     if key != 'doze': return anim.render(key)
     anim.stage('body'); out = []
     for f, ms in doze(): anim.seal(f.g); anim.pinholes(f.g); out.append((f.g.copy(), ms))
     return out
 
 
-def job(key):
-    fr = frames(key); h, w = fr[0][0].shape[:2]; rows = -(-len(fr) // COLS); S = np.zeros((rows * h, COLS * w, 4), 'uint8')
-    for i, (g, _) in enumerate(fr): S[i // COLS * h:(i // COLS + 1) * h, i % COLS * w:(i % COLS + 1) * w] = g
+def save(S, key):
     S[S[..., 3] == 0] = 0; code = S[..., 0].astype(int) << 16 | S[..., 1].astype(int) << 8 | S[..., 2]; code[S[..., 3] == 0] = -1
     cols, idx = np.unique(code, return_inverse=True); assert cols[0] == -1 and len(cols) <= 256   # 0 号是透明
     im = Image.fromarray(idx.reshape(code.shape).astype('uint8'), 'P'); im.putpalette([v for c in cols for v in ((0, 0, 0) if c < 0 else (int(c) >> 16, int(c) >> 8 & 255, int(c) & 255))])
     im.save(REPO / f'pet/sprites/{key}.png', transparency=0, optimize=True)
     assert (np.array(Image.open(REPO / f'pet/sprites/{key}.png').convert('RGBA')) == S).all(), key   # 压缩后必须一格不差
+
+
+def job(key):
+    fr = frames(key); h, w = fr[0][0].shape[:2]; rows = -(-len(fr) // COLS); S = np.zeros((rows * h, COLS * w, 4), 'uint8')
+    for i, (g, _) in enumerate(fr): S[i // COLS * h:(i // COLS + 1) * h, i % COLS * w:(i % COLS + 1) * w] = g
+    save(S, key)
     return key, dict(src=f'sprites/{key}.png', n=len(fr), ms=fr[0][1]), (w, h)
 
 
 if __name__ == '__main__':
     import multiprocessing as mp
     (REPO / 'pet/sprites').mkdir(parents=True, exist_ok=True)
-    with mp.get_context('fork').Pool(6) as p: R = p.map(job, ['idle', 'walk', 'hop', 'butterfly', 'doze', 'arch'], 1)
-    w, h = R[0][2]; data = dict(w=w, h=h, cols=COLS, anims={k: a for k, a, _ in R})
-    (REPO / 'pet/sprites.js').write_text('// tools/pack.py 生成，不要手改\nwindow.JIMI_SPRITES = ' + json.dumps(data, indent=1) + ';\n')
-    print(data)
+    with mp.get_context('fork').Pool(6) as p: R = p.map(job, ['idle', 'walk', 'hop', 'butterfly', 'doze', 'arch', 'calm'], 1)
+    w, h = R[0][2]; data = dict(w=w, h=h, cols=COLS, anims={k: a for k, a, _ in R}); data['faces'], data['fish'], data['toy'] = faces()
+    (REPO / 'pet/sprites.js').write_text('// tools/pack.py 生成，不要手改\nwindow.JIMI_SPRITES = ' + json.dumps(data, ensure_ascii=False) + ';\n')
+    print(len(data['anims']), '个动作', len(data['faces']['list']), '个表情')

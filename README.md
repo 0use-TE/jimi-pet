@@ -14,7 +14,7 @@
 - `art/head.png`：头部底图，所有表情都从它生成
 - `faces/`：36 个表情，都是 132×128 的透明底 PNG，位置对齐，可以直接互相切换
 - `tools/faces.py`：生成表情的脚本，同时生成网页用的清单 `faces/faces.json`
-- `pet/`：网页桌宠，直接打开 `pet/index.html` 就能玩
+- `pet/`：网页桌宠，直接打开 `pet/index.html` 就能玩：喂小鱼干、摸头、用蝴蝶逗它，36 个表情都能做。`pet.js` 是猫的动作，`care.js` 是肚子、心情、亲密度和作息
 - `tools/anim.py`、`tools/pack.py`：生成动画、打包给桌宠用
 - `index.html`：表情展示页，推送到 `main` 后由 GitHub Actions 自动部署到 Pages
 
