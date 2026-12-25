@@ -1,0 +1,225 @@
+// 模拟的电脑桌面：壁纸、图标、窗口、任务栏，还有基米的右键菜单。平时桌面上只有猫，右键它才出菜单。
+(() => {
+  const BAR = 48, S = window.JIMI_SPRITES, $ = id => document.getElementById(id);
+  const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+  // ---- 像素图标 ----
+  const INK = { K: '#17121a', W: '#fdf4e6', G: '#b79f8b', Y: '#f2c14e', D: '#b9812a', L: '#fbe3a0', S: '#8dc0d8', H: '#6d9b72', P: '#eaa79b', B: '#c7a98f', E: '#7a6254', C: '#fdf4e6', N: '#a8453f' };
+  const ICON = {
+    help: '................|..KKKKKKKKK.....|..KWWWWWWWKK....|..KWWWWWWWKWK...|..KWWWWWWWKKKK..|..KWGGGGGWWWWK..|..KWWWWWWWWWWK..|..KWGGGGGGGGWK..|..KWWWWWWWWWWK..|..KWGGGGGGGGWK..|..KWWWWWWWWWWK..|..KWGGGGGGWWWK..|..KWWWWWWWWWWK..|..KWWWWWWWWWWK..|..KKKKKKKKKKKK..|................',
+    note: '................|.KKKKKKKKKKKKKK.|.KYYYYYYYYYYYYK.|.KYDDDDDDDDDDYK.|.KYYYYYYYYYYYYK.|.KYDDDDDDDDYYYK.|.KYYYYYYYYYYYYK.|.KYDDDDDDDDDDYK.|.KYYYYYYYYYYYYK.|.KYDDDDDYYYYYYK.|.KYYYYYYYYYYYYK.|.KYYYYYYYYYKKKK.|.KYYYYYYYYYKLK..|.KYYYYYYYYYKK...|.KKKKKKKKKKK....|................',
+    album: '................|.KKKKKKKKKKKKKK.|.KWWWWWWWWWWWWK.|.KWSSSSSSSSSSWK.|.KWSSSSSSSYYSWK.|.KWSSSSSSSYYSWK.|.KWSSSHSSSSSSWK.|.KWSSHHHSSHSSWK.|.KWSHHHHHHHHSWK.|.KWHHHHHHHHHHWK.|.KWHHHHHHHHHHWK.|.KWWWWWWWWWWWWK.|.KWWWWWWWWWWWWK.|.KKKKKKKKKKKKKK.|................|................',
+    cat: '................|..KK........KK..|..KPK......KPK..|..KPPKKKKKKPPK..|..KBBBEBBEBBBK..|.KBBBBEBBEBBBBK.|.KBBBBBBBBBBBBK.|.KBBKKBBBBKKBBK.|.KBBKKBBBBKKBBK.|.KBCCCCNNCCCCBK.|.KCCCCCKKCCCCCK.|..KCCCKCCKCCCK..|..KCCCCCCCCCCK..|...KKCCCCCCKK...|.....KKKKKK.....|................',
+  };
+  function icon(k) {
+    const c = make('canvas', { width: 16, height: 16, className: 'px' }), g = c.getContext('2d');
+    ICON[k].split('|').forEach((r, y) => [...r].forEach((p, x) => { if (INK[p]) { g.fillStyle = INK[p]; g.fillRect(x, y, 1, 1); } }));
+    return c;
+  }
+
+  // ---- 壁纸：4 像素一格的小山坡，默认跟着时间变 ----
+  const WALL = {
+    day: { sky: ['#6fa9cc', '#86bad4', '#a3cddb', '#c5dfdd', '#e6ebd8'], cloud: ['#fdf6e8', '#d7e5e6'], hill: ['#a9c6b4', '#86b08f', '#659672', '#4c7d5e'], lit: ['#bdd5bf', '#9cc19c', '#7cab80', '#5f9069'], orb: '#fff0bd', flower: ['#fdf6e8', '#f2c14e', '#eaa79b'], pane: '#8dc0d8' },
+    dusk: { sky: ['#5a5a8c', '#8a6a98', '#bf7f93', '#e6a184', '#f6cf96'], cloud: ['#f3c6a8', '#c98f98'], hill: ['#a07692', '#7b5f80', '#5a4d6b', '#413c55'], lit: ['#c08c98', '#96708a', '#6d5b78', '#504862'], orb: '#ffe3a6', flower: ['#f3c6a8', '#e6a184', '#c98f98'], pane: '#ffd67a' },
+    night: { sky: ['#131a36', '#1a2444', '#233054', '#2f3f66', '#3f5277'], cloud: ['#3d4d72', '#2e3c60'], hill: ['#2f4460', '#263852', '#1d2c43', '#152135'], lit: ['#3b5270', '#30455f', '#26374f', '#1d2b40'], orb: '#f6ecca', flower: ['#6f86a8', '#52678a', '#8ea3bd'], pane: '#ffd67a' },
+  };
+  const WNAME = { auto: '跟着时间', day: '白天', dusk: '傍晚', night: '夜晚' };
+  let wall = store.get('jimi-wall'); if (!WNAME[wall]) wall = 'auto';
+  const sky = () => { if (wall !== 'auto') return wall; const h = new Date().getHours(); return h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19 || h === 6 ? 'dusk' : 'night'; };
+  function paint() {
+    const c = $('wall'), w = c.width = Math.ceil(innerWidth / 4), h = c.height = Math.ceil(innerHeight / 4), g = c.getContext('2d'), kind = c.dataset.kind = sky(), P = WALL[kind];
+    c.style.width = w * 4 + 'px'; c.style.height = h * 4 + 'px';
+    const dot = (x, y, col, a = 1, b = 1) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), a, b); };
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], deep = h * .72;
+    for (let y = 0; y < h; y++) {
+      const t = Math.min(P.sky.length - 1.001, y / deep * (P.sky.length - 1)), i = Math.floor(t), f = Math.min(1, Math.max(0, (t - i - .3) / .4));
+      dot(0, y, P.sky[i], w); if (f > 0) for (let x = 0; x < w; x++) if (f > (B[y % 4 * 4 + x % 4] + .5) / 16) dot(x, y, P.sky[i + 1]);
+    }
+    if (kind === 'night') for (let i = 0; i < w * h / 330; i++) { const x = rnd() * w, y = rnd() * h * .55; dot(x, y, rnd() < .3 ? '#f6ecca' : '#8ea3bd'); }
+    const ox = Math.round(w * .8), oy = Math.round(kind === 'dusk' ? h * .44 : h * .2), r = Math.round(Math.min(w, h) * .055) + 2;
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + 1 && !(kind === 'night' && (x + r * .5) ** 2 + (y + r * .3) ** 2 < r * r * .8)) dot(ox + x, oy + y, P.orb);
+    for (const [cx, cy, z] of [[.3, .15, 1], [.55, .27, .75], [.93, .36, .9], [.1, .4, .7]]) {
+      const z2 = z * Math.min(1.15, .55 + w / 480), puffs = [[-13, 0, 7], [-5, -4, 9], [6, -2, 8], [14, 1, 6], [0, 1, 6]].map(p => p.map(v => v * z2)), base = Math.round(cy * h + 4 * z2);
+      for (let y = Math.round(-20 * z2); y <= 0; y++) for (let x = Math.round(-22 * z2); x <= 22 * z2; x++)
+        if (puffs.some(([a, b, q]) => (x - a) ** 2 + (y + 4 * z2 - b) ** 2 <= q * q)) dot(cx * w + x, base + y, y > -3 * z2 ? P.cloud[1] : P.cloud[0]);
+    }
+    const ridge = (k, x) => Math.round(h * (.6 + .085 * k) - h * .05 * Math.sin(x / (46 - 5 * k) + k * 2.1) - h * .025 * Math.sin(x / (17 + 3 * k) + k * 4.4));
+    for (let k = 0; k < 4; k++) {
+      for (let x = 0; x < w; x++) { const y = ridge(k, x); dot(x, y, P.hill[k], 1, h - y); dot(x, y, P.lit[k], 1, 2 + (x * 7 + k) % 3); }
+      if (k === 1 || k === 2) for (let i = 0; i < w / 26; i++) {   // 树
+        const x = Math.round(rnd() * w), y = ridge(k, x), q = 2 + k + Math.floor(rnd() * 2); dot(x, y - q, P.hill[3], 1, q + 2);
+        for (let a = -q; a <= q; a++) for (let b = -q; b <= q; b++) if (a * a + b * b <= q * q) dot(x + a, y - q * 2 + b, a + b < -q * .4 ? P.lit[k] : P.hill[k + 1]);
+      }
+      if (k === 2) {                          // 小房子
+        const x = Math.round(w * .66), y = ridge(k, x + 7) + 3; dot(x, y - 11, kind === 'day' ? '#f4e3cd' : kind === 'dusk' ? '#c79b94' : '#46536f', 15, 11);
+        for (let i = 0; i < 7; i++) dot(x - 2 + i, y - 12 - i, kind === 'night' ? '#5a3a4a' : '#a8453f', 19 - 2 * i, 1);
+        dot(x + 3, y - 8, P.pane, 4, 4); dot(x + 10, y - 7, kind === 'night' ? '#2b2436' : '#7a6254', 3, 7);
+      }
+    }
+    for (let i = 0; i < w / 4; i++) { const x = rnd() * w, y = h * .87 + rnd() * h * .13; if (rnd() < .3) dot(x, y, P.flower[Math.floor(rnd() * 3)], 2, 2); else { dot(x, y, P.lit[3], 1, 3); dot(x + 1, y + 1, P.lit[3], 1, 2); } }
+  }
+
+  // ---- 表情小图：站姿的头加上表情贴片 ----
+  const load = src => { const i = new Image(); i.src = src; return i; }, body = load(S.anims.calm.src), patch = load(S.faces.src), cut = { x: 34, w: S.faces.w - 34, h: 134 };
+  function faceGrid() {
+    const box = make('div', { className: 'faces' });
+    S.faces.list.forEach((f, i) => {
+      const c = make('canvas', { width: cut.w, height: cut.h }), g = c.getContext('2d'), F = S.faces;
+      const draw = () => { g.clearRect(0, 0, cut.w, cut.h); g.drawImage(body, F.x + cut.x, F.y, cut.w, cut.h, 0, 0, cut.w, cut.h); g.drawImage(patch, i % S.cols * F.w + cut.x, Math.floor(i / S.cols) * F.h, cut.w, cut.h, 0, F.dy[0], cut.w, cut.h); };
+      Promise.all([body.decode(), patch.decode()]).then(draw, () => {});
+      box.append(make('button', { onclick: () => jimi.emote(f.key), title: f.name }, c, f.name));
+    });
+    return box;
+  }
+
+  // ---- 窗口 ----
+  const APPS = {
+    note: { name: '便签', w: 340, h: 300, x: .64, y: .1, body() {
+      const t = make('textarea', { value: store.get('jimi-note') || '', placeholder: '随便写点什么，会自动保存', spellcheck: false }); t.setAttribute('aria-label', '便签');
+      t.oninput = () => store.set('jimi-note', t.value); return make('div', { className: 'body full' }, t);
+    } },
+    album: { name: '基米相册', w: 520, h: 420, x: .13, y: .06, body: () => make('div', { className: 'body album' }, faceGrid()) },
+    help: { name: '怎么玩.txt', w: 430, h: 440, x: .4, y: .14, body: () => make('div', { className: 'body', innerHTML: `
+      <h3>直接上手</h3><ul><li>点它会跳，按住能拎起来，连点五下会炸毛。</li><li>鼠标在它身上来回蹭，就是在摸它。</li>
+      <li>右键基米打开菜单，手机上是长按。</li><li>右键桌面空白的地方，可以叫它过来，或者把小鱼干放在那儿。</li></ul>
+      <h3>怎么养</h3><ul><li>肚子大约 8 小时会空，喂小鱼干能填饱。太饱了它不吃，早中晚饭点会来讨。</li>
+      <li>心情靠喂、摸、陪玩变好，惹它炸毛会变差。饿了或不高兴会摆脸色。</li>
+      <li>亲密度越高越黏人，刚认识时不一定给摸。离开再久也不会掉。</li></ul>
+      <h3>它的脾气</h3><ul><li>平时偶尔会突然疯跑几个来回。</li><li>没人理它就打瞌睡，晚上十一点到早上七点更容易睡着。</li></ul>` }) },
+  };
+  const wins = {}; let top = 10;
+  function mark() {
+    const front = Object.values(wins).filter(w => !w.el.hidden).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
+    for (const k in APPS) { const w = wins[k]; w?.el.classList.toggle('front', w === front); APPS[k].btn.className = (w ? 'open' : '') + (w && w === front ? ' front' : ''); }
+    return front;
+  }
+  function keep(w) {                          // 窗口不能拖到找不回来
+    const W = innerWidth, H = innerHeight - BAR; w.el.style.width = Math.min(APPS[w.k].w, W - 16) + 'px'; w.el.style.height = Math.min(APPS[w.k].h, H - 16) + 'px';
+    w.x = Math.min(W - 80, Math.max(80 - w.el.offsetWidth, w.x)); w.y = Math.min(H - 40, Math.max(0, w.y)); w.el.style.left = w.x + 'px'; w.el.style.top = w.y + 'px';
+  }
+  function show(k) {
+    let w = wins[k];
+    if (!w) {
+      const a = APPS[k], el = make('section', { className: 'win' }), head = make('header'), n = Object.keys(wins).length; el.setAttribute('aria-label', a.name);
+      const hide = make('button', { className: 'min', title: '最小化', onclick: () => { el.hidden = true; mark(); } }, make('i')), close = make('button', { className: 'close', title: '关闭', onclick: () => { el.remove(); delete wins[k]; mark(); } }, make('i'));
+      hide.setAttribute('aria-label', '最小化'); close.setAttribute('aria-label', '关闭');
+      head.append(make('span', { textContent: a.name }), hide, close); el.append(head, a.body()); $('wins').append(el);
+      w = wins[k] = { k, el, x: innerWidth < 640 ? 8 : Math.min(innerWidth * a.x, innerWidth - a.w - 12), y: innerWidth < 640 ? 24 + n * 40 : innerHeight * a.y };
+      el.addEventListener('pointerdown', () => raise(k)); el.addEventListener('focusin', () => raise(k));
+      let d = null; head.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button')) return; d = { x: e.clientX - w.x, y: e.clientY - w.y }; head.setPointerCapture(e.pointerId); });
+      head.addEventListener('pointermove', e => { if (d) { w.x = e.clientX - d.x; w.y = e.clientY - d.y; keep(w); } }); head.addEventListener('pointerup', () => { d = null; }); head.addEventListener('pointercancel', () => { d = null; });
+    }
+    w.el.hidden = false; keep(w); raise(k);
+  }
+  function raise(k) { const w = wins[k]; if (w && !w.el.classList.contains('front')) { w.el.style.zIndex = ++top; mark(); } }
+
+  for (const k of ['note', 'album', 'help']) {
+    const a = APPS[k], b = make('button', {}, icon(k), make('span', { textContent: a.name }));
+    b.onclick = e => {                        // 鼠标双击打开；触屏和键盘一下就开
+      for (const o of $('icons').children) o.classList.toggle('on', o === b);
+      if (e.detail !== 1 || matchMedia('(hover: none)').matches) show(k);
+    };
+    $('icons').append(b);
+    a.btn = make('button', { title: a.name, onclick: () => { const w = wins[k]; if (w && w.el.classList.contains('front')) { w.el.hidden = true; mark(); } else show(k); } }, icon(k)); a.btn.setAttribute('aria-label', a.name); $('apps').append(a.btn);
+  }
+  addEventListener('pointerdown', e => { if (!e.target.closest?.('#icons button')) for (const o of $('icons').children) o.classList.remove('on'); });
+
+  // ---- 菜单 ----
+  let root = null, sub = null, timer = 0;
+  function build(items, cls = '') {
+    const m = make('div', { className: 'menu ' + cls, tabIndex: -1 }); m.setAttribute('role', 'menu');
+    for (const it of items) {
+      if (it === '-') { m.append(make('hr')); continue; }
+      if (it instanceof Node) { m.append(it); continue; }
+      const b = make('button', { textContent: it.name }); b.setAttribute('role', it.check === undefined ? 'menuitem' : 'menuitemcheckbox');
+      if (it.check !== undefined) { b.setAttribute('aria-checked', it.check); if (it.check) b.append(make('em', { textContent: '✓' })); }
+      if (it.note) b.append(make('em', { textContent: it.note }));
+      if (it.sub) {
+        b.append(make('em', { textContent: '›' })); b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', false);
+        b.onclick = () => openSub(b, it); b.onpointerenter = e => { clearTimeout(timer); if (e.pointerType === 'mouse') timer = setTimeout(() => { if (root?.el === m && roomFor(it)) openSub(b, it, true); }, 160); };
+      } else {
+        b.onclick = () => { if (!it.keep) closeMenu(); it.run(); };
+        b.onpointerenter = () => { clearTimeout(timer); if (root?.el === m && sub) timer = setTimeout(closeSub, 260); };
+      }
+      m.append(b);
+    }
+    m.oncontextmenu = e => e.preventDefault(); m.onpointerenter = () => { if (sub?.el === m) clearTimeout(timer); };
+    document.body.append(m); return m;
+  }
+  const fitY = (y, m) => Math.max(8, Math.min(y, innerHeight - BAR - 8 - m.offsetHeight)), fitX = (x, m) => Math.max(8, Math.min(x, innerWidth - 8 - m.offsetWidth));
+  const at = (m, x, y) => { m.style.left = fitX(x, m) + 'px'; m.style.top = fitY(y, m) + 'px'; };
+  function closeSub() { if (!sub) return; sub.el.remove(); sub.from.setAttribute('aria-expanded', false); if (root) root.el.hidden = false; sub = null; }
+  function closeMenu(back) {
+    clearTimeout(timer); closeSub(); if (!root) return;
+    root.el.remove(); root = null; jimi.hold = false; if (back) jimi.el.focus({ preventScroll: true });
+  }
+  function openMenu(items, place) { closeMenu(); root = { el: build(items), place }; place(root.el); root.el.focus({ preventScroll: true }); }
+  function roomFor(it) { const r = root.el.getBoundingClientRect(), w = it.wide ? 346 : 232, right = innerWidth - 8 - r.right >= w; return right && !root.left ? 1 : r.left - 8 >= w && root.left !== false ? -1 : 0; }
+  function openSub(b, it, hover) {            // 旁边放得下就开在旁边，放不下就换掉原来那页
+    if (sub?.from === b) return; closeSub();
+    const side = roomFor(it), r = root.el.getBoundingClientRect(), q = b.getBoundingClientRect();
+    const el = build(side ? it.sub() : [{ name: '‹ 返回', keep: true, run: () => { closeSub(); b.focus(); } }, '-', ...it.sub()], it.wide ? 'wide' : '');
+    sub = { el, from: b }; b.setAttribute('aria-expanded', true);
+    if (side) at(el, side > 0 ? r.right - 3 : r.left - el.offsetWidth + 3, q.top - 9); else { root.el.hidden = true; root.place(el); }
+    if (!hover) el.querySelector('button')?.focus({ preventScroll: true });
+  }
+  addEventListener('pointerdown', e => { if (root && !e.target.closest?.('.menu, #tray')) closeMenu(); }, true);
+  addEventListener('blur', () => { if (document.activeElement?.tagName === 'IFRAME') closeMenu(); });
+  addEventListener('keydown', e => {
+    if (!root) return; const m = (sub || root).el, list = [...m.querySelectorAll('button')], i = list.indexOf(document.activeElement);
+    if (e.key === 'Escape') { if (sub) { const b = sub.from; closeSub(); b.focus(); } else closeMenu(true); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') list[(i < 0 ? (e.key === 'ArrowDown' ? 0 : list.length - 1) : i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
+    else if (e.key === 'ArrowRight' && sub && it(list[i])) list[(i + 1) % list.length].focus();
+    else if (e.key === 'ArrowRight' && list[i]?.getAttribute('aria-haspopup')) list[i].click();
+    else if (e.key === 'ArrowLeft' && sub) { const b = sub.from; if (it(list[i]) && i > 0) list[i - 1].focus(); else { closeSub(); b.focus(); } }
+    else return;
+    e.preventDefault();
+  });
+  const it = b => !!b?.closest('.faces');     // 表情格子里左右键是挪一格
+
+  // ---- 基米 ----
+  let now = null, stay = false; const say = (v, a) => a[v < 30 ? 0 : v < 65 ? 1 : 2], stats = make('div', { className: 'stats' });
+  const care = createCare(s => {
+    now = s; const row = (n, v, c, t) => { const u = make('u'), i = make('i'); i.style.cssText = `width:${v}%;background:${c}`; u.append(i); return make('div', {}, n, u, make('span', { textContent: t })); };
+    stats.replaceChildren(make('strong', {}, '基米'), row('肚子', s.full, 'var(--fish)', say(s.full, ['饿了', '还行', '饱饱的'])), row('心情', s.mood, 'var(--nose)', say(s.mood, ['不高兴', '还行', '开心'])), row('亲密', s.levelPart, 'var(--gold)', ''));
+    stats.firstChild.append(make('span', { textContent: s.levelName })); stats.lastChild.lastChild.remove(); stats.lastChild.querySelector('u').style.gridColumn = '2 / 4';
+  });
+  const feed = x => { if (now.full > 95) jimi.emote('sideeye', 2000); else jimi.do('feed', x); }; // 太饱了，不吃
+  const act = (name, k) => ({ name, run: () => jimi.do(k) });
+  function petMenu() {
+    jimi.hold = true;
+    openMenu([stats, '-',
+      { name: '喂小鱼干', run: () => feed() }, { name: '摸摸头', keep: true, run: () => jimi.do('pat') }, { name: '逗它玩', run: () => jimi.do('tease') }, '-',
+      { name: '动作', sub: () => [act('跳一下', 'hop'), act('散步', 'walk'), act('跑一跑', 'run'), act('看蝴蝶', 'butterfly'), act('打瞌睡', 'doze'), act('炸毛', 'arch')] },
+      { name: '表情', wide: true, sub: () => [faceGrid()] }, '-',
+      { name: '待着别动', check: stay, run: () => { jimi.stay = stay = !stay; } }, { name: '怎么玩', run: () => show('help') },
+    ], m => {                                 // 开在猫旁边，别挡住它；屏幕窄就开在头顶上
+      const r = jimi.el.getBoundingClientRect(), gap = 6;
+      if (innerWidth < 640) return at(m, r.left + r.width / 2 - m.offsetWidth / 2, Math.min(r.top, innerHeight - BAR - r.height) - m.offsetHeight + gap);
+      const right = r.right - gap + m.offsetWidth <= innerWidth - 8; if (root) root.left = !right; at(m, right ? r.right - gap : r.left + gap - m.offsetWidth, r.top);
+    });
+    root.left = innerWidth < 640 ? undefined : root.el.getBoundingClientRect().left < jimi.el.getBoundingClientRect().left;
+  }
+  const jimi = window.jimi = createJimi({ ground: BAR, onEvent: care.on, whim: care.whim, napAfter: care.napAfter, onMenu: petMenu });
+  setTimeout(() => { if (!root) jimi.steps(care.greet()); }, 700);
+  $('tray').append(icon('cat')); $('tray').onclick = () => root ? closeMenu() : petMenu();
+
+  addEventListener('contextmenu', e => {
+    if (e.defaultPrevented || e.target.closest?.('textarea')) return; e.preventDefault();
+    if (e.target.closest?.('.win, #bar')) return; const x = e.clientX, y = e.clientY;
+    openMenu([{ name: '叫基米过来', run: () => jimi.do('come', x) }, { name: '在这儿放小鱼干', run: () => feed(x) }, '-',
+      { name: '换壁纸', note: WNAME[wall], keep: true, run() { const k = Object.keys(WNAME); wall = k[(k.indexOf(wall) + 1) % k.length]; store.set('jimi-wall', wall); paint(); root.el.lastChild.lastChild.textContent = WNAME[wall]; } },
+    ], m => at(m, x, y));
+  });
+
+  // ---- 时钟和尺寸 ----
+  function tick() {
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    $('clock').replaceChildren(make('b', { textContent: `${p(d.getHours())}:${p(d.getMinutes())}` }), `${d.getMonth() + 1}月${d.getDate()}日 周${'日一二三四五六'[d.getDay()]}`);
+    if ($('wall').dataset.kind !== sky()) paint();
+    setTimeout(tick, 60000 - d % 60000 + 50);
+  }
+  paint(); tick(); addEventListener('resize', () => { closeMenu(); paint(); Object.values(wins).forEach(keep); });
+})();

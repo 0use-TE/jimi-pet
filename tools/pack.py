@@ -8,6 +8,7 @@ import math
 import numpy as np
 from PIL import Image
 import anim
+import run
 from anim import EL, ER, REPO, tau
 
 COLS = 8
@@ -79,16 +80,21 @@ def save(S, key):
 
 
 def job(key):
-    fr = frames(key); h, w = fr[0][0].shape[:2]; rows = -(-len(fr) // COLS); S = np.zeros((rows * h, COLS * w, 4), 'uint8')
+    if key == 'run': g, at = run.frames(); fr = [(f, run.MS) for f in g]
+    else: fr = frames(key)
+    h, w = fr[0][0].shape[:2]; rows = -(-len(fr) // COLS); S = np.zeros((rows * h, COLS * w, 4), 'uint8')
     for i, (g, _) in enumerate(fr): S[i // COLS * h:(i // COLS + 1) * h, i % COLS * w:(i % COLS + 1) * w] = g
     save(S, key)
-    return key, dict(src=f'sprites/{key}.png', n=len(fr), ms=fr[0][1]), (w, h)
+    big = dict(w=w, h=h, x=at[0], y=at[1], step=run.STEP) if key == 'run' else {}      # 奔跑的图比普通一格大
+    return key, dict(src=f'sprites/{key}.png', n=len(fr), ms=fr[0][1], **big), (w, h)
 
 
 if __name__ == '__main__':
     import multiprocessing as mp
     (REPO / 'pet/sprites').mkdir(parents=True, exist_ok=True)
-    with mp.get_context('fork').Pool(6) as p: R = p.map(job, ['idle', 'walk', 'hop', 'butterfly', 'doze', 'arch', 'calm'], 1)
-    w, h = R[0][2]; data = dict(w=w, h=h, cols=COLS, anims={k: a for k, a, _ in R}); data['faces'], data['fish'], data['toy'] = faces()
+    with mp.get_context('fork').Pool(6) as p: R = p.map(job, ['idle', 'walk', 'run', 'hop', 'butterfly', 'doze', 'arch', 'calm'], 1)
+    w, h = R[0][2]; data = dict(w=w, h=h, cols=COLS, anims={k: a for k, a, _ in R})
+    data['anims']['walk']['step'] = 2                 # 每帧前进几格
+    data['faces'], data['fish'], data['toy'] = faces()
     (REPO / 'pet/sprites.js').write_text('// tools/pack.py 生成，不要手改\nwindow.JIMI_SPRITES = ' + json.dumps(data, ensure_ascii=False) + ';\n')
     print(len(data['anims']), '个动作', len(data['faces']['list']), '个表情')

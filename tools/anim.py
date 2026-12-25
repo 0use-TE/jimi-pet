@@ -463,14 +463,15 @@ def _():
 
 @anim('walk', '散步', 'body')
 def _():
-    n = 12
-    def leg(p, D=5, L=6):
+    """左后、左前、右后、右前依次落脚。一圈走 32 格，每帧正好 2 格，脚不打滑。"""
+    n = 16
+    def leg(p, D=8, L=5):
         p %= 1
         if p < .5: return D * (1 - 4 * p), 0
         q = (p - .5) * 2; return -D * cos(q * pi), L * sin(q * pi)
     for i in range(n):
-        p = i / n; f = new(); f.head(0, rnd(.9 * sin(p * tau * 2 + .8))); f.tail(6, p * tau)
-        f.legs(FL=leg(p), HR=leg(p + .08, 4, 3), FR=leg(p + .5), HL=leg(p + .58)); f.squash(1 if sin(p * tau * 2) > .2 else 0, ((122, 160),)); yield f, 40
+        p = i / n; f = new(); f.head(0, rnd(.8 * sin(p * tau * 2 + .8))); f.tail(6, p * tau)
+        f.legs(HL=leg(p), FL=leg(p - .25), HR=leg(p - .5, 6, 3), FR=leg(p - .75)); f.squash(1 if sin(p * tau * 2) > .2 else 0, ((122, 160),)); yield f, 60
 
 LIFT = 1                                          # 打包给桌宠时设为 0，腾空高度由 pet.js 控制
 @anim('hop', '开心蹦跳', 'body')

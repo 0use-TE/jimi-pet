@@ -4,87 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>基米桌宠</title>
-<link rel="icon" href="../faces/happy.png">
-<style>
-:root { color-scheme: light; --sky: #8db3c7; --cream: #f4e3cd; --ink: #17121a; --fish: #4a6f8c; --nose: #a8453f; }
-* { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--sky); color: var(--ink); font: 16px/1.6 "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; }
-main { padding: 28px clamp(16px, 4vw, 56px) 270px; }
-h1 { margin: 0 0 14px; }
-h1 img { display: block; width: 132px; height: auto; image-rendering: pixelated; }
-h2 { margin: 24px 0 8px; font-size: 18px; }
-p { margin: 14px 0 0; max-width: 36em; }
-.stat { display: grid; grid-template-columns: 3em 200px auto; align-items: center; gap: 10px; margin-top: 6px; font-weight: 700; }
-.bar { height: 18px; border: 3px solid var(--ink); background: var(--cream); }
-.bar i { display: block; height: 100%; }
-#full i { background: var(--fish); } #mood i { background: var(--nose); } #bond i { background: #c98a2b; }
-summary { cursor: pointer; font-weight: 700; } details { margin-top: 12px; } ul { margin: 6px 0 0; padding-left: 1.2em; max-width: 38em; }
-.row { display: flex; flex-wrap: wrap; gap: 8px; }
-.group { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; align-items: baseline; margin-bottom: 8px; }
-.group b { font-size: 14px; }
-button { font: inherit; font-weight: 700; color: inherit; background: var(--cream); border: 3px solid var(--ink); padding: 6px 14px; cursor: pointer; }
-.group button { font-size: 14px; border-width: 2px; padding: 4px 9px; }
-button:hover { background: #fff6e8; }
-button[aria-pressed=true] { background: var(--ink); color: var(--cream); }
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-#ground { position: fixed; inset: auto 0 0; height: 18px; background: var(--cream); }
-@media (max-width: 599px) { main { padding-bottom: 150px; } .stat { grid-template-columns: 3em minmax(0, 150px) auto; } .group { grid-template-columns: 1fr; gap: 4px; } }
-</style>
+<link rel="canonical" href="../">
+<script>location.replace('../')</script>
+<meta http-equiv="refresh" content="0; url=../">
 </head>
-<body>
-<main>
-  <h1><img src="../art/title.png" alt="基米" width="66" height="33"></h1>
-  <div class="stat"><span>肚子</span><div class="bar" id="full"><i></i></div><span id="fullText"></span></div>
-  <div class="stat"><span>心情</span><div class="bar" id="mood"><i></i></div><span id="moodText"></span></div>
-  <div class="stat"><span>亲密</span><div class="bar" id="bond"><i></i></div><span id="bondText"></span></div>
-  <h2>陪它玩</h2>
-  <div class="row" id="do">
-    <button data-do="feed">喂小鱼干</button>
-    <button data-do="pat">摸摸头</button>
-    <button data-do="tease">逗它玩</button>
-    <button data-do="hop">跳一下</button>
-    <button data-do="walk">散步</button>
-    <button data-do="butterfly">看蝴蝶</button>
-    <button data-do="doze">打瞌睡</button>
-    <button data-do="arch">炸毛</button>
-    <button id="stay" aria-pressed="false">待着别动</button>
-  </div>
-  <p>也可以直接上手：点它会跳，鼠标在它身上来回蹭是摸，按住能拎起来，连点五下会炸毛。</p>
-  <details><summary>怎么养</summary><ul>
-    <li>肚子大约 8 小时会空，喂小鱼干能填饱。太饱了它不吃，早中晚饭点会来讨。</li>
-    <li>心情靠喂、摸、陪玩变好，惹它炸毛会变差。饿了或不高兴会摆脸色。</li>
-    <li>点“逗它玩”，蝴蝶会跟着你的鼠标飞 20 秒，它会追着扑。</li>
-    <li>亲密度越高越黏人，刚认识时不一定给摸。离开再久也不会掉。</li>
-    <li>晚上十一点到早上七点，它更容易睡着。</li>
-  </ul></details>
-  <h2>做个表情</h2>
-  <div id="faces"></div>
-</main>
-<div id="ground"></div>
-<script src="sprites.js"></script>
-<script src="pet.js"></script>
-<script src="care.js"></script>
-<script>
-const $ = id => document.getElementById(id), say = (v, a) => a[v < 30 ? 0 : v < 65 ? 1 : 2];
-const care = createCare(s => {
-  for (const k of ['full', 'mood']) $(k).firstElementChild.style.width = s[k] + '%';
-  $('bond').firstElementChild.style.width = s.levelPart + '%'; $('bondText').textContent = s.levelName;
-  $('fullText').textContent = say(s.full, ['饿了', '还行', '饱饱的']); $('moodText').textContent = say(s.mood, ['不高兴', '还行', '开心']);
-});
-const jimi = createJimi({ onEvent: care.on, whim: care.whim, napAfter: care.napAfter });
-setTimeout(() => jimi.steps(care.greet()), 700);
-$('do').addEventListener('click', e => {
-  const k = e.target.dataset.do; if (!k) return;
-  if (k === 'feed' && care.now.full > 95) jimi.emote('sideeye', 2000); // 太饱了，不吃
-  else jimi.do(k);
-});
-$('stay').addEventListener('click', e => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); jimi.stay = on; });
-const groups = {};
-for (const f of JIMI_SPRITES.faces.list) {
-  if (!groups[f.group]) { const d = document.createElement('div'), b = document.createElement('b'), r = document.createElement('div'); d.className = 'group'; r.className = 'row'; b.textContent = f.group; d.append(b, r); $('faces').append(d); groups[f.group] = r; }
-  const b = document.createElement('button'); b.textContent = f.name; b.dataset.face = f.key; groups[f.group].append(b);
-}
-$('faces').addEventListener('click', e => { if (e.target.dataset.face) jimi.emote(e.target.dataset.face); });
-</script>
-</body>
+<body><a href="../">基米搬到首页了，点这里过去</a></body>
 </html>

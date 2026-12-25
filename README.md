@@ -2,9 +2,9 @@
 
 用我家猫「基米」做的像素风桌宠。先做网页版，之后再用 Tauri 放到桌面上。
 
-在线玩桌宠：<https://0use.net/jimi-pet/pet/>
+在线玩桌宠：<https://0use.net/jimi-pet/>
 
-在线看表情：<https://0use.net/jimi-pet/>
+在线看表情：<https://0use.net/jimi-pet/faces/>
 
 ![基米的全部表情](docs/faces.png)
 
@@ -14,9 +14,10 @@
 - `art/head.png`：头部底图，所有表情都从它生成
 - `faces/`：36 个表情，都是 132×128 的透明底 PNG，位置对齐，可以直接互相切换
 - `tools/faces.py`：生成表情的脚本，同时生成网页用的清单 `faces/faces.json`
-- `pet/`：网页桌宠，直接打开 `pet/index.html` 就能玩：喂小鱼干、摸头、用蝴蝶逗它，36 个表情都能做。`pet.js` 是猫的动作，`care.js` 是肚子、心情、亲密度和作息
-- `tools/anim.py`、`tools/pack.py`：生成动画、打包给桌宠用
-- `index.html`：表情展示页，推送到 `main` 后由 GitHub Actions 自动部署到 Pages
+- `index.html`：首页，一个模拟的电脑桌面，直接打开就能玩，推送到 `main` 后由 GitHub Actions 自动部署到 Pages。右键基米（手机上长按）打开菜单
+- `pet/`：桌宠的代码和图。`pet.js` 是猫的动作，`care.js` 是肚子、心情、亲密度和作息，`desktop.js` 是桌面和菜单
+- `tools/anim.py`、`tools/run.py`、`tools/pack.py`：生成动画、生成奔跑、打包给桌宠用
+- `faces/index.html`：表情展示页，可以下载图片
 
 放大显示时请用最近邻缩放（CSS：`image-rendering: pixelated`），否则像素会糊。
 
@@ -50,6 +51,10 @@ python3 tools/faces.py
 <script src="pet/pet.js"></script>
 <script>createJimi({ base: 'pet/' })</script>
 ```
+
+大小用 `size` 调，比如 `createJimi({ base: 'pet/', size: .8 })`。1 是图的原始大小，默认 0.6。
+
+想要右键菜单，就传一个 `onMenu` 函数，右键或长按时会调用它。菜单的写法可以参考 `pet/desktop.js`。
 
 改了动画后运行 `python3 tools/pack.py` 重新打包。
 

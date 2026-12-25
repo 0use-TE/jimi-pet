@@ -22,7 +22,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: 只打包表情页和桌宠
+      - name: 只打包桌宠首页和表情页
         run: |
           mkdir -p _site/art
           cp index.html _site/
@@ -30,8 +30,8 @@ jobs:
           cp art/title.png _site/art/
           # 域名前面有 4 小时缓存，给桌宠的文件带上版本号，更新后立刻生效
           v=${GITHUB_SHA::7}
-          sed -i -E "s/src=\"(sprites|pet|care)\.js\"/src=\"\1.js?v=$v\"/" _site/pet/index.html
-          sed -i -E "s/\.png\"/.png?v=$v\"/" _site/pet/sprites.js
+          sed -i -E "s/src=\"(sprites|pet|care|desktop)\.js\"/src=\"\1.js?v=$v\"/" _site/index.html
+          sed -i -E "s/\.png\"/.png?v=$v\"/g" _site/pet/sprites.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

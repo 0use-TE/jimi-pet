@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基米的表情</title>
+<meta name="description" content="像素猫基米的全部表情，点一下看大图，可以下载透明底 PNG。">
+<link rel="icon" href="happy.png">
+<style>
+:root { color-scheme: light; --sky: #8db3c7; --cream: #f4e3cd; --ink: #17121a; --fur: #59463e; --nose: #a8453f; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--sky); color: var(--ink); font: 16px/1.5 "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; }
+img { display: block; height: auto; image-rendering: pixelated; }
+main { display: grid; grid-template-columns: 460px minmax(0, 1fr); min-height: 100vh; }
+#now { position: sticky; top: 0; height: 100vh; background: var(--cream); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px 32px; }
+h1 { margin: 0; }
+h1 img { width: 210px; }
+#big { width: 396px; max-width: 100%; }
+#name { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; }
+#save, #play { color: var(--nose); font-weight: 700; padding: 10px 4px; text-underline-offset: 4px; }
+#all { padding: 28px clamp(16px, 4vw, 56px) 56px; max-width: 1240px; }
+h2 { margin: 28px 0 8px; font-size: 20px; }
+h2:first-child { margin-top: 0; }
+.row { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 6px 4px; }
+button { font: inherit; font-weight: 700; color: inherit; background: none; border: 3px solid transparent; padding: 8px 0 10px; cursor: pointer; display: grid; justify-items: center; gap: 6px; }
+button img { width: 132px; max-width: 100%; }
+button:hover { background: #a5c4d4; }
+button[aria-pressed=true] { background: var(--cream); border-color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 899px) {
+  main { display: block; }
+  #now { height: auto; z-index: 1; display: grid; grid-template-columns: 132px minmax(0, 1fr); justify-content: start; justify-items: start; align-content: center; gap: 2px 20px; padding: 10px 16px; border-bottom: 3px solid var(--ink); }
+  #big { width: 132px; grid-row: 1 / 5; }
+  h1 { align-self: end; }
+  h1 img { width: 70px; }
+  #name { font-size: 22px; }
+  #save, #play { padding: 4px 0; align-self: start; }
+  #all { padding-top: 20px; }
+  .row { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  h2 { scroll-margin-top: 170px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <section id="now">
+    <h1><img src="../art/title.png" alt="基米"></h1>
+    <img id="big" src="normal.png" alt="基米：平静" width="132" height="128">
+    <p id="name" aria-live="polite">平静</p>
+    <a id="save" href="normal.png" download="基米-平静.png">下载这张 PNG</a>
+    <a id="play" href="../">去玩桌宠</a>
+  </section>
+  <section id="all" aria-label="全部表情"></section>
+</main>
+<script>
+{
+  const $ = id => document.getElementById(id), names = {};
+  const show = key => {
+    if (!names[key]) return;
+    const src = `${key}.png`;
+    $('big').src = src; $('big').alt = `基米：${names[key]}`; $('name').textContent = names[key];
+    $('save').href = src; $('save').download = `基米-${names[key]}.png`;
+    for (const b of document.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.key === key);
+  };
+  const fromHash = () => show(names[location.hash.slice(1)] ? location.hash.slice(1) : 'normal');
+  fetch('faces.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(groups => {
+    for (const { group, faces } of groups) {
+      const h = document.createElement('h2'), row = document.createElement('div');
+      h.textContent = group; row.className = 'row';
+      for (const { key, name } of faces) {
+        names[key] = name;
+        const b = document.createElement('button'), img = new Image(132, 128);
+        b.type = 'button'; b.dataset.key = key; img.src = `${key}.png`; img.alt = '';
+        b.append(img, name); b.onclick = () => { history.replaceState(null, '', '#' + key); show(key); };
+        row.append(b);
+      }
+      $('all').append(h, row);
+    }
+    fromHash(); addEventListener('hashchange', fromHash);
+  }).catch(() => { $('all').textContent = '表情没有加载出来，刷新一下试试。'; });
+}
+</script>
+</body>
+</html>

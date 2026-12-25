@@ -3,82 +3,82 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>基米的表情</title>
-<meta name="description" content="像素猫基米的全部表情，点一下看大图，可以下载透明底 PNG。">
-<link rel="icon" href="faces/happy.png">
+<title>基米桌宠</title>
+<meta name="description" content="像素猫基米住在这个小桌面上。点它、拎它、喂它、逗它，右键打开菜单。">
+<base href="pet/"><!-- 脚本和图都在 pet/ 里 -->
+<link rel="icon" href="../faces/happy.png">
 <style>
-:root { color-scheme: light; --sky: #8db3c7; --cream: #f4e3cd; --ink: #17121a; --fur: #59463e; --nose: #a8453f; }
-* { box-sizing: border-box; min-width: 0; }
-body { margin: 0; background: var(--sky); color: var(--ink); font: 16px/1.5 "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; }
-img { display: block; height: auto; image-rendering: pixelated; }
-main { display: grid; grid-template-columns: 460px minmax(0, 1fr); min-height: 100vh; }
-#now { position: sticky; top: 0; height: 100vh; background: var(--cream); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px 32px; }
-h1 { margin: 0; }
-h1 img { width: 210px; }
-#big { width: 396px; max-width: 100%; }
-#name { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; }
-#save, #play { color: var(--nose); font-weight: 700; padding: 10px 4px; text-underline-offset: 4px; }
-#all { padding: 28px clamp(16px, 4vw, 56px) 56px; max-width: 1240px; }
-h2 { margin: 28px 0 8px; font-size: 20px; }
-h2:first-child { margin-top: 0; }
-.row { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 6px 4px; }
-button { font: inherit; font-weight: 700; color: inherit; background: none; border: 3px solid transparent; padding: 8px 0 10px; cursor: pointer; display: grid; justify-items: center; gap: 6px; }
-button img { width: 132px; max-width: 100%; }
-button:hover { background: #a5c4d4; }
-button[aria-pressed=true] { background: var(--cream); border-color: var(--ink); }
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-@media (max-width: 899px) {
-  main { display: block; }
-  #now { height: auto; z-index: 1; display: grid; grid-template-columns: 132px minmax(0, 1fr); justify-content: start; justify-items: start; align-content: center; gap: 2px 20px; padding: 10px 16px; border-bottom: 3px solid var(--ink); }
-  #big { width: 132px; grid-row: 1 / 5; }
-  h1 { align-self: end; }
-  h1 img { width: 70px; }
-  #name { font-size: 22px; }
-  #save, #play { padding: 4px 0; align-self: start; }
-  #all { padding-top: 20px; }
-  .row { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
-  h2 { scroll-margin-top: 170px; }
-}
+:root { color-scheme: light; --cream: #f4e3cd; --paper: #fdf4e6; --ink: #17121a; --fish: #4a6f8c; --nose: #a8453f; --gold: #c98a2b; --bar: 48px; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: #7fb3cf; color: var(--ink); font: 15px/1.6 "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; user-select: none; -webkit-user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+canvas { display: block; }
+.px { image-rendering: pixelated; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+#wall { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+#icons { position: fixed; top: 16px; left: 12px; display: grid; gap: 8px; }
+#icons button { width: 92px; padding: 8px 4px 6px; display: grid; justify-items: center; gap: 4px; border: 2px solid transparent; }
+#icons canvas { width: 48px; height: 48px; }
+#icons span { font-size: 13px; line-height: 1.4; padding: 0 5px; background: var(--cream); }
+#icons button:hover { border-color: var(--cream); }
+#icons button.on { border-color: var(--ink); background: rgb(244 227 205 / .45); }
+
+#bar { position: fixed; inset: auto 0 0; height: var(--bar); z-index: 500; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--cream); border-top: 3px solid var(--ink); }
+#bar button { height: 36px; min-width: 40px; display: grid; place-items: center; border: 2px solid transparent; }
+#bar button:hover { background: var(--paper); }
+#bar button.open { border-color: var(--ink); }
+#bar button.front { background: var(--paper); box-shadow: inset 0 -4px var(--fish); }
+#bar canvas { width: 24px; height: 24px; }
+#tray { margin-left: auto; }
+#clock { font-size: 13px; line-height: 1.3; text-align: right; font-variant-numeric: tabular-nums; padding-left: 4px; }
+#clock b { display: block; }
+
+.win { position: fixed; display: flex; flex-direction: column; background: var(--paper); border: 3px solid var(--ink); }
+.win[hidden] { display: none; }
+.win header { flex: none; display: flex; align-items: center; height: 36px; padding-left: 12px; background: var(--cream); border-bottom: 3px solid var(--ink); font-weight: 700; cursor: move; touch-action: none; }
+.win.front header { background: var(--fish); color: #fff; }
+.win header span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.win header button { width: 36px; height: 33px; display: grid; place-items: center; }
+.win header button:hover { background: rgb(255 255 255 / .28); }
+.win header i { display: block; width: 12px; height: 12px; }
+.win header .min i { background: linear-gradient(currentColor, currentColor) 0 100% / 100% 3px no-repeat; }
+.win header .close i { background: linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, currentColor 42% 58%, transparent 58%); }
+.win .body { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; }
+.win h3 { margin: 14px 0 4px; font-size: 15px; } .win h3:first-child { margin-top: 0; }
+.win ul { margin: 0; padding-left: 1.2em; }
+.win textarea { display: block; width: 100%; height: 100%; resize: none; border: 0; outline: 0; padding: 14px 16px; background: none; font: inherit; color: inherit; user-select: text; -webkit-user-select: text; }
+.win .body.full { padding: 0; }
+
+.menu { position: fixed; z-index: 2147483600; width: 232px; max-height: calc(100vh - var(--bar) - 16px); overflow: auto; background: var(--paper); border: 3px solid var(--ink); padding: 6px; outline: 0; }
+.menu.wide { width: 346px; }
+.menu[hidden] { display: none; }
+.menu > button { width: 100%; min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 3px 10px; text-align: left; }
+.menu > button:hover, .menu > button:focus-visible, .menu > button[aria-expanded=true] { background: var(--cream); outline: 0; box-shadow: inset 4px 0 var(--ink); }
+.menu > button em { margin-left: auto; font-style: normal; opacity: .75; }
+.menu hr { border: 0; border-top: 2px solid var(--cream); margin: 6px 4px; }
+.stats { padding: 4px 10px 6px; }
+.stats strong { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.stats div { display: grid; grid-template-columns: 2.2em 1fr 3.4em; align-items: center; gap: 8px; font-size: 13px; }
+.stats span { text-align: right; }
+.stats u { display: block; height: 12px; border: 2px solid var(--ink); background: var(--cream); }
+.stats i { display: block; height: 100%; }
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 2px; }
+.faces button { display: grid; justify-items: center; padding: 3px 0; font-size: 12px; line-height: 1.4; }
+.faces button:hover, .faces button:focus-visible { background: var(--cream); outline: 0; box-shadow: inset 0 0 0 2px var(--ink); }
+.faces canvas { width: 46px; height: auto; }
+.album .faces { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } .album .faces canvas { width: 76px; }
 </style>
 </head>
 <body>
-<main>
-  <section id="now">
-    <h1><img src="art/title.png" alt="基米"></h1>
-    <img id="big" src="faces/normal.png" alt="基米：平静" width="132" height="128">
-    <p id="name" aria-live="polite">平静</p>
-    <a id="save" href="faces/normal.png" download="基米-平静.png">下载这张 PNG</a>
-    <a id="play" href="pet/">去玩桌宠</a>
-  </section>
-  <section id="all" aria-label="全部表情"></section>
-</main>
-<script>
-{
-  const $ = id => document.getElementById(id), names = {};
-  const show = key => {
-    if (!names[key]) return;
-    const src = `faces/${key}.png`;
-    $('big').src = src; $('big').alt = `基米：${names[key]}`; $('name').textContent = names[key];
-    $('save').href = src; $('save').download = `基米-${names[key]}.png`;
-    for (const b of document.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.key === key);
-  };
-  const fromHash = () => show(names[location.hash.slice(1)] ? location.hash.slice(1) : 'normal');
-  fetch('faces/faces.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(groups => {
-    for (const { group, faces } of groups) {
-      const h = document.createElement('h2'), row = document.createElement('div');
-      h.textContent = group; row.className = 'row';
-      for (const { key, name } of faces) {
-        names[key] = name;
-        const b = document.createElement('button'), img = new Image(132, 128);
-        b.type = 'button'; b.dataset.key = key; img.src = `faces/${key}.png`; img.alt = '';
-        b.append(img, name); b.onclick = () => { history.replaceState(null, '', '#' + key); show(key); };
-        row.append(b);
-      }
-      $('all').append(h, row);
-    }
-    fromHash(); addEventListener('hashchange', fromHash);
-  }).catch(() => { $('all').textContent = '表情没有加载出来，刷新一下试试。'; });
-}
-</script>
+<canvas id="wall" class="px" aria-hidden="true"></canvas>
+<nav id="icons" aria-label="桌面"></nav>
+<div id="wins"></div>
+<footer id="bar"><div id="apps" style="display:flex;gap:6px"></div><button id="tray" title="基米" aria-label="打开基米的菜单" aria-haspopup="menu"></button><div id="clock"></div></footer>
+<script src="sprites.js"></script>
+<script src="pet.js"></script>
+<script src="care.js"></script>
+<script src="desktop.js"></script>
 </body>
 </html>
