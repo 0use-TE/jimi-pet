@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod display;
+mod popup;
 #[cfg(feature = "smoke")]
 mod smoke;
 mod surface;
@@ -78,7 +79,9 @@ async fn open_shop(app: AppHandle, window: WebviewWindow) -> Result<(), String> 
     // 等小铺收到第一份快照再显示，不创建第二份养成状态。
     WebviewWindowBuilder::new(&app, "shop", WebviewUrl::App("shop.html".into()))
         .title("基米小铺")
-        .inner_size(564., 326.)
+        .inner_size(568., 332.)
+        .decorations(false)
+        .shadow(false)
         .resizable(false)
         .maximizable(false)
         .visible(false)
@@ -129,6 +132,7 @@ fn main() {
         ))
         .plugin(tauri_plugin_dialog::init())
         .manage(Surface::default())
+        .manage(popup::State::default())
         .invoke_handler(tauri::generate_handler![
             pet_ready,
             hide_pet,
@@ -137,6 +141,9 @@ fn main() {
             shop_ready,
             startup_error,
             surface::update_regions,
+            popup::popup_ready,
+            popup::popup_layout,
+            tray::popup_action,
             transfer::export_save,
             transfer::read_save,
             transfer::confirm_import,
@@ -159,6 +166,11 @@ fn main() {
             ("pet", WindowEvent::CloseRequested { api, .. }) => {
                 api.prevent_close();
                 hide_pet(win.app_handle().clone());
+            }
+            ("tray", WindowEvent::Focused(false)) => popup::dismiss(win.app_handle(), false),
+            ("tray", WindowEvent::CloseRequested { api, .. }) => {
+                api.prevent_close();
+                popup::dismiss(win.app_handle(), false);
             }
             ("shop", WindowEvent::Destroyed) => {
                 let _ = win.emit_to("pet", "jimi-closed", ());

@@ -1,4 +1,4 @@
-# Run WebView2 smoke checks with two invisible windows and a disposable profile.
+# Run WebView2 smoke checks with three invisible windows and a disposable profile.
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')
 try {
@@ -19,7 +19,8 @@ try {
     $log
     if ($job.ExitCode -ne 0) { throw "Test exited with $($job.ExitCode)" }
     $states = $log | ForEach-Object { ConvertFrom-Json -InputObject $_ }
-    foreach ($stage in 'drawn','hit-test','reward','fed','reopened','hunt','persisted','finished') {
+    if ($states.failed -contains $true) { throw 'One or more native checks failed' }
+    foreach ($stage in 'drawn','hit-test','tray-event','tray','reward','fed','reopened','hunt','confirm','notice','persisted','finished') {
         if ($states.stage -notcontains $stage) { throw "Missing check $stage" }
     }
 } finally {

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>基米菜单</title>
+  <link rel="stylesheet" href="tray.css">
+  <script defer src="sprites.js"></script>
+  <script defer src="art.js"></script>
+  <script defer src="native-tray.js"></script>
+</head>
+<body>
+<main id="context" role="menu" aria-label="基米桌宠" hidden>
+  <button class="banner" data-action="menu" role="menuitem" aria-label="基米菜单">
+    <img class="portrait" alt="" src="head.png">
+    <b>基米菜单</b><span class="balance" title="小鱼干"></span>
+  </button>
+  <div class="choices" role="none">
+    <button data-action="shop" role="menuitem">基米小铺</button>
+    <button data-action="recall" role="menuitem">叫它回来</button>
+    <button data-action="toggle" role="menuitem"><span></span></button>
+    <button data-action="screen" role="menuitem">移到下一屏</button>
+    <hr>
+    <button data-action="top" role="menuitemcheckbox" aria-checked="false">始终置顶<i></i></button>
+    <button data-action="pass" role="menuitemcheckbox" aria-checked="false">鼠标穿透<i></i></button>
+    <button data-action="auto" role="menuitemcheckbox" aria-checked="false">开机启动<i></i></button>
+    <hr>
+    <div class="saves" role="none">
+      <button data-action="import" role="menuitem">导入存档</button>
+      <button data-action="export" role="menuitem">导出存档</button>
+    </div>
+    <button data-action="quit" role="menuitem">退出基米</button>
+  </div>
+  <span id="error" role="status" hidden></span>
+</main>
+<section id="prompt" role="alertdialog" aria-modal="true" aria-labelledby="subject" aria-describedby="message" hidden>
+  <div class="banner">
+    <img class="portrait" alt="" src="head.png">
+    <b id="subject"></b><span class="balance"></span>
+  </div>
+  <p id="message"></p>
+  <footer>
+    <button data-action="cancel">取消</button>
+    <button data-action="accept">确定</button>
+  </footer>
+</section>
+</body>
+</html>

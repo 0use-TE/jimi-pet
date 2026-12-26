@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "identifier": "net.0use.jimi.pet",
   "productName": "基米桌宠",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "build": {
     "beforeDevCommand": "node tools/build.mjs windows",
     "beforeBuildCommand": "node tools/build.mjs windows",
@@ -22,6 +22,23 @@
         "focus": false,
         "visible": false,
         "resizable": false,
+        "maximizable": false,
+        "dragDropEnabled": false
+      },
+      {
+        "label": "tray",
+        "title": "基米菜单",
+        "url": "tray.html",
+        "width": 232,
+        "height": 380,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "visible": false,
+        "resizable": false,
+        "minimizable": false,
         "maximizable": false,
         "dragDropEnabled": false
       }

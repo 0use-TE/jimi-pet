@@ -1,0 +1,78 @@
+/* 托盘窗口和基米小铺共用奶油色底、暖木色分隔和像素按钮。 */
+:root {
+  color-scheme: light;
+  --ink: #231b22; --paper: #fff5e6; --line: #ddbd98; --active: #ffe6ad;
+  background: var(--paper); color: var(--ink);
+  font: 14px/1.35 "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; user-select: none; overflow: auto; scrollbar-width: thin; }
+main, section { position: relative; background: var(--paper); box-shadow: inset 0 -3px #e6cba7; }
+button {
+  position: relative; padding: 0; border: 0; font: inherit; color: inherit;
+  cursor: pointer; background: transparent; text-align: left; touch-action: manipulation;
+}
+button:focus-visible { outline: 2px solid #82562c; outline-offset: -3px; }
+img, canvas { image-rendering: pixelated; pointer-events: none; }
+.banner {
+  position: relative; overflow: hidden; display: flex; width: 100%; height: 56px; align-items: center;
+  padding: 0 13px 2px 61px; gap: 6px; color: #183249; font-size: 16px;
+  background: linear-gradient(#97c9de,#cde6e6); white-space: nowrap;
+}
+.banner::before, .banner::after {
+  content: ''; position: absolute; pointer-events: none; inset: auto 0 0; height: 17px; background: #a6cba4;
+  clip-path: polygon(0 0,12% 0,12% 24%,19% 24%,19% 47%,32% 47%,32% 64%,54% 64%,54% 41%,61% 41%,61% 24%,70% 24%,70% 41%,84% 41%,84% 52%,92% 52%,92% 18%,100% 18%,100% 100%,0 100%);
+}
+.banner::after {
+  height: 10px; background: #689778;
+  clip-path: polygon(0 0,22% 0,22% 40%,33% 40%,33% 70%,67% 70%,67% 40%,80% 40%,80% 15%,94% 15%,94% 40%,100% 40%,100% 100%,0 100%);
+}
+.banner .portrait { position: absolute; width: 50px; height: auto; bottom: 0; left: 7px; z-index: 1; }
+.banner b { z-index: 1; text-shadow: 0 1px #ffffff70; }
+button.banner:hover { background: linear-gradient(#80bbd4,#c0e8e6); }
+button.banner:hover .portrait { bottom: 2px; }
+.banner .balance {
+  z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 53px; padding: 4px 7px; margin-left: auto; background: #fff5dc;
+  box-shadow: inset 0 -2px #ddbd87; font-weight: bold; font-size: 14px; line-height: 18px;
+  clip-path: polygon(0 3px,3px 3px,3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px));
+}
+.balance img { width: 24px; }
+.choices { padding: 6px 6px 9px; }
+.choices button {
+  display: flex; align-items: center; width: 100%; height: 36px; gap: 12px;
+  padding: 0 11px; white-space: nowrap;
+}
+.choices button:hover, .choices button:focus-visible {
+  background: var(--active); box-shadow: inset 3px 0 #d28c3d;
+}
+.choices button:active { background: #f7cf88; }
+.choices canvas { width: 20px; height: 20px; }
+.choices hr { margin: 5px 8px; border: 0; border-top: 1px dashed var(--line); }
+.choices i {
+  display: flex; align-items: center; margin-left: auto; justify-content: flex-start;
+  width: 30px; height: 16px; padding: 1px; border: 2px solid #94765c;
+  background: #d6c3a8; box-shadow: inset 0 2px #0001;
+}
+.choices i::after { content: ''; width: 10px; height: 10px; background: #fffbee; box-shadow: inset 0 -2px #eddcbf; }
+.choices [aria-checked=true] i { justify-content: flex-end; border-color: #315f50; background: #67ad82; }
+.saves { display: flex; align-items: center; }
+.saves button { justify-content: center; padding: 0; gap: 6px; font-size: 13px; flex: 1; }
+.saves button + button::before { content: ''; height: 16px; width: 1px; background: var(--line); position: absolute; left: 0; }
+.choices [data-action="quit"] { color: #9b382c; }
+.choices [data-action="quit"]:hover { background: #ffdbca; box-shadow: inset 3px 0 #c34e40; }
+#error { position: absolute; inset: 0 0 auto; padding: 16px 12px; height: 56px; background: #ffe4d6; color: #8e3127; }
+#prompt p { margin: 0; padding: 20px 17px; }
+#prompt footer { display: flex; gap: 10px; padding: 0 15px 16px; justify-content: flex-end; }
+#prompt button {
+  min-width: 76px; padding: 6px 12px 8px; color: #50321d; text-align: center;
+  background: #fffaf1; border: 2px solid #957053; box-shadow: inset 0 -3px #e5c79e;
+}
+#prompt button[data-action=accept] { background: #ffcf65; border-color: #684629; font-weight: bold; box-shadow: inset 0 -3px #dda344; }
+#prompt button:hover { filter: brightness(.95); }
+#prompt button:active { box-shadow: none; }
+@media (forced-colors:active) {
+  .choices [aria-checked=true] i::after { background: Highlight; }
+  button:hover { outline: 2px solid Highlight; }
+}

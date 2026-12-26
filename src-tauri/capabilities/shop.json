@@ -1,0 +1,8 @@
+{
+  "identifier": "shop-controls",
+  "windows": ["shop"],
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize"
+  ]
+}

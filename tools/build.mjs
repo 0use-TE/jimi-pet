@@ -44,10 +44,13 @@ async function windows() {
       body + '\n' + tags + '\n<script src="native-' + name + '.js"></script>\n</body></html>\n');
   }
   page('index', '基米桌宠', '<div id="wins"></div>', scripts);
-  page('shop', '基米小铺', '<main class="win" id="store"></main>', [
+  page('shop', '基米小铺', '<main class="win" id="store" aria-label="基米小铺"></main>', [
     'sprites.js','food.js','hunt.js','art.js','pond.js','shop.js',
   ]);
-  for (const name of ['index', 'shop']) await build({
+  copy('art/head.png', out + '/head.png');
+  copy('windows/tray.css', out + '/tray.css');
+  copy('windows/tray.html', out + '/tray.html');
+  for (const name of ['index', 'shop', 'tray']) await build({
     ...es, entryPoints: ['windows/' + name + '.js'], outfile: out + '/native-' + name + '.js',
     format: 'iife',
   });
@@ -99,6 +102,7 @@ async function embed() {
 
 function release() {
   mkdir('release');
+  const version = JSON.parse(read('src-tauri/tauri.conf.json')).version;
   const dir = 'src-tauri/target/release';
   const installer = readdirSync(dir + '/bundle/nsis').find(n => n.endsWith('-setup.exe') && n.includes(version));
   if (!installer) throw new Error('未找到当前版本的 NSIS 安装包');

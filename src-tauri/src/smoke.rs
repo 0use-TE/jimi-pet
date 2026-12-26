@@ -10,6 +10,7 @@ use std::{
     time::Duration,
 };
 use tauri::{
+    tray::{MouseButton, MouseButtonState, TrayIconEvent},
     webview::{PageLoadEvent, PageLoadPayload},
     AppHandle, Context, Listener, Manager, Webview, WebviewWindow, Wry,
 };
@@ -82,6 +83,44 @@ pub fn start(app: &AppHandle, pet: &WebviewWindow) {
             return;
         }
         let _ = pet.eval("window.nativeHitOK = true");
+        let pos = pet.inner_position().unwrap();
+        let size = pet.inner_size().unwrap();
+        // 调用与 Windows 注册的同一事件处理函数，不向系统发送鼠标输入。
+        let icon = app.tray_by_id("jimi").expect("missing tray icon");
+        let rect = icon.rect().unwrap().unwrap_or_else(|| tauri::Rect {
+            position: pos.into(),
+            size: size.into(),
+        });
+        let event = TrayIconEvent::Click {
+            id: icon.id().clone(),
+            button: MouseButton::Right,
+            button_state: MouseButtonState::Up,
+            position: tauri::PhysicalPosition::new(
+                f64::from(pos.x) + f64::from(size.width) - 40.,
+                f64::from(pos.y) + f64::from(size.height) - 1.,
+            ),
+            rect,
+        };
+        for (visible, pass) in [(true, false), (false, true), (true, false)] {
+            for _ in 0..100 {
+                if app.state::<Surface>().lock().unwrap().visible == visible {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(40));
+            }
+            let state = app.state::<Surface>();
+            let frame = state.lock().unwrap();
+            let failed = frame.visible != visible || frame.pass != pass;
+            report(
+                json!({"stage":"tray-event","visible":frame.visible,"pass":frame.pass,"failed":failed}),
+            );
+            drop(frame);
+            if failed {
+                app.exit(5);
+                return;
+            }
+            crate::tray::on_event(&icon, event.clone());
+        }
         thread::sleep(Duration::from_secs(32));
         report(json!({"failed":true,"reason":"timeout"}));
         app.exit(4);
@@ -90,7 +129,11 @@ pub fn start(app: &AppHandle, pet: &WebviewWindow) {
 
 pub fn on_load(view: &Webview, payload: &PageLoadPayload<'_>) {
     if payload.event() == PageLoadEvent::Finished {
-        report(json!({"stage":"loaded","label":view.label()}));
+        let window = view.get_webview_window(view.label()).unwrap();
+        let decorated = window.is_decorated().unwrap();
+        report(
+            json!({"stage":"loaded","label":view.label(),"decorated":decorated,"failed":decorated}),
+        );
         view.eval(include_str!("../../tests/windows_smoke.js"))
             .unwrap();
     }

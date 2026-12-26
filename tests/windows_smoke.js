@@ -1,7 +1,7 @@
-// 编译进测试版的 WebView2 自检。只操作两个隐藏窗口内的 DOM。
+// 编译进测试版的 WebView2 自检。只操作三个隐藏窗口内的 DOM。
 (async () => {
   const invoke = window.__TAURI_INTERNALS__.invoke;
-  const label = location.pathname.endsWith('shop.html') ? 'shop' : 'pet';
+  const label = window.__TAURI_INTERNALS__.metadata.currentWindow.label;
   const report = payload => invoke('plugin:event|emit_to', {
     target: {kind: 'Any'}, event: 'smoke-report', payload: {label, ...payload},
   });
@@ -20,10 +20,47 @@
   try {
     await report({stage:'ready', size:[innerWidth, innerHeight], dpr:devicePixelRatio,
       visibility:document.visibilityState, scripts:document.scripts.length});
+    if (label === 'tray') {
+      const button = action => q('[data-action="' + action + '"]');
+      const checked = action => button(action).getAttribute('aria-checked') === 'true';
+      await until(() => !q('#context').hidden && q('#context .balance').textContent === '5', 'tray balance');
+      await until(() => Math.abs(innerHeight - q('#context').offsetHeight) <= 1, 'tray size');
+      assert(q('#context').scrollWidth <= innerWidth + 1, 'tray clipped');
+      assert(button('toggle').textContent === '隐藏基米', 'tray visibility');
+      assert(!checked('pass'), 'unexpected passthrough');
+      button('pass').click();
+      await until(() => checked('pass'), 'enable passthrough');
+      button('toggle').click();
+      await until(() => button('toggle').textContent === '显示基米', 'tray while hidden');
+      assert(checked('pass'), 'passthrough lost when hidden');
+      button('pass').click();
+      await until(() => !checked('pass'), 'restore passthrough');
+      button('toggle').click();
+      await until(() => button('toggle').textContent === '隐藏基米', 'tray after showing');
+      await report({stage:'tray',size:[innerWidth,innerHeight],icons:q('#context').querySelectorAll('canvas').length});
+      button('shop').click();
+      await until(() => !q('#prompt').hidden, 'no import prompt', 20000);
+      await until(() => Math.abs(innerWidth - 304) <= 1, 'confirm width');
+      assert(q('#prompt .balance').textContent === '12', 'import amount');
+      assert(q('#prompt').scrollHeight <= innerHeight + 1, 'confirm clipped');
+      await report({stage:'confirm',size:[innerWidth,innerHeight]});
+      document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}));
+      await until(() => q('#prompt .balance').textContent === '45', 'second import amount');
+      button('accept').click();
+      await until(() => q('#subject').textContent === '导入失败', 'no notice');
+      assert(button('cancel').hidden && q('#prompt .balance').hidden, 'notice content');
+      button('accept').click();
+      await report({stage:'notice'});
+      return;
+    }
     if (label === 'shop') {
       await until(() => q('.wallet b')?.textContent, 'shop failed to receive state');
       const fish = () => +q('.wallet b').textContent;
       const count = sel => document.querySelectorAll(sel).length;
+      assert(q('.shop-top .window-actions .dismiss')?.title === '关闭', 'missing close');
+      assert(q('.shop-top .window-actions .reduce')?.title === '最小化', 'missing minimize');
+      assert(q('.shop-awning').getAttribute('data-tauri-drag-region') === 'deep', 'missing drag area');
+      assert(getComputedStyle(q('#store')).borderTopWidth === '0px', 'unexpected frame');
       assert(count('.product') === 6 && count('.job') === 6, 'shop content');
       assert(q('.shop-pages').scrollHeight <= q('.shop-pages').clientHeight + 1, 'food clipped');
       await report({stage:'snapshot', fish:fish(), state:q('.shop-status').textContent});
@@ -66,7 +103,7 @@
     };
     await report({stage:'drawn', pixels, origin:location.origin});
     await until(() => window.nativeHitOK, 'passthrough');
-    open();
+    // 首次从真实托盘菜单打开，第二次从猫身上的菜单打开。
     await until(() => state().fish === 4 && !state().order, 'feed not settled', 14000);
     assert(state().full > 73, 'meal gain');
     const dump = window.JimiSave.parse(window.JimiSave.dump());
@@ -78,6 +115,10 @@
     q('.huntbar button').click();
     assert(!q('.huntbar'), 'hunt did not stop');
     await report({stage:'hunt'});
+    assert(!await invoke('confirm_import', {fish:12}), 'Escape accepted import');
+    assert(await invoke('confirm_import', {fish:45}), 'import confirmation ignored');
+    await invoke('transfer_error', {saving:false});
+    await pause(300);
     await invoke('hide_pet');
     await invoke('pet_ready');
     sessionStorage.setItem('reloading', '1');

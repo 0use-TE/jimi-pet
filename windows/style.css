@@ -1,8 +1,37 @@
-/* Windows 的工作区本身就是舞台。小铺使用系统标题栏。 */
+/* 舞台和小铺都没有系统边框。小铺用遮阳篷代替标题栏。 */
 :root { --bar: 0px; }
 html, body.native-index { background: transparent; }
 .native-index { touch-action: none; }
 .native-shop { background: var(--paper); }
-#store { inset: 0; border: none; }
+#store { inset: 0; border: 0; }
 #store .shop { height: 100%; }
 #store .shop-pages { overscroll-behavior: contain; }
+#store [data-tauri-drag-region="deep"] { cursor: move; touch-action: none; }
+#store .shop-top { padding: 7px 12px 7px 14px; gap: 12px; }
+#store .shop-nav { margin-right: 0; }
+#store .grip {
+  flex: 1; height: 8px; pointer-events: none;
+}
+#store .grip::before {
+  content: ""; display: block; width: 28px; height: 8px; margin: 0 auto;
+  background: repeating-linear-gradient(to right,#bd966a 0 3px,transparent 3px 6px);
+  clip-path: polygon(0 0,100% 0,100% 3px,0 3px,0 5px,100% 5px,100% 100%,0 100%);
+}
+.window-actions {
+  display: flex; align-items: center; gap: 6px;
+  padding-left: 12px; border-left: 2px solid #d9ba94; cursor: default;
+}
+.window-actions button {
+  display: grid; place-items: center; width: 28px; height: 28px;
+  background: #fff8e7; border: 2px solid #775333; box-shadow: inset 0 -3px #dfbb8b;
+}
+.window-actions button:hover { background: #ffe5a4; }
+.window-actions .dismiss { background: #d96851; border-color: #752f28; box-shadow: inset 0 -3px #ac4134; }
+.window-actions .dismiss:hover { background: #ee7c60; }
+.window-actions button:active { box-shadow: none; transform: translateY(1px); }
+.window-actions button::before { content: ""; display: block; width: 12px; }
+.window-actions .reduce::before { height: 3px; background: #5d3c29; transform: translateY(2px); }
+.window-actions .dismiss::before {
+  width: 2px; height: 2px; background: #fff9ed; color: #fff9ed; transform: translateY(-1px);
+  box-shadow: -2px -2px, 2px 2px, -4px -4px, 4px 4px, -2px 2px, 2px -2px, -4px 4px, 4px -4px;
+}

@@ -1,7 +1,7 @@
 //! 文件由用户逐次选择。WebView 无任意路径读写、执行程序或注册表访问权限。
 use std::{fs, io::Read};
-use tauri::WebviewWindow;
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri::{Manager, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 
 const MAX: usize = 65_536;
 
@@ -59,28 +59,18 @@ pub async fn read_save(window: WebviewWindow) -> Result<Option<String>, ()> {
 
 #[tauri::command]
 pub async fn confirm_import(window: WebviewWindow, fish: u32) -> bool {
-    window.label() == "pet"
-        && window
-            .dialog()
-            .message(format!("用这份存档（{fish} 条小鱼干）覆盖当前进度？"))
-            .title("基米桌宠")
-            .parent(&window)
-            .buttons(MessageDialogButtons::OkCancel)
-            .blocking_show()
+    window.label() == "pet" && crate::popup::confirm(window.app_handle(), fish).await
 }
 
 #[tauri::command]
 pub fn transfer_error(window: WebviewWindow, saving: bool) {
-    let reason = if saving {
-        "保存失败，请选择可写的 .json 文件。"
+    if window.label() != "pet" {
+        return;
+    }
+    let (title, reason) = if saving {
+        ("导出失败", "请选择可写的 .json 文件。")
     } else {
-        "导入失败，请检查是否为有效的基米存档。"
+        ("导入失败", "请选择有效的基米存档。")
     };
-    window
-        .dialog()
-        .message(reason)
-        .title("基米桌宠")
-        .parent(&window)
-        .kind(MessageDialogKind::Error)
-        .show(|_| {});
+    crate::popup::notice(window.app_handle(), title, reason);
 }
