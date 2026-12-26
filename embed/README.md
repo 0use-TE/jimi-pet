@@ -6,7 +6,7 @@
 <script defer src="https://0use.net/jimi-pet/embed/jimi.js"></script>
 ```
 
-[在线试用](https://0use.net/jimi-pet/embed/) · [下载 ZIP](https://0use.net/jimi-pet/embed/jimi-web-1.0.0.zip) · [下载模块包](https://0use.net/jimi-pet/embed/jimi-pet-web-1.0.0.tgz)
+[在线试用](https://0use.net/jimi-pet/embed/) · [下载 ZIP](https://0use.net/jimi-pet/embed/jimi-web-1.0.1.zip) · [下载模块包](https://0use.net/jimi-pet/embed/jimi-pet-web-1.0.1.tgz)
 
 自行托管时把 `jimi.js` 放到网站的 `/assets/`，再按需调整大小和底部留白。
 
@@ -31,10 +31,10 @@
 
 ## 模块接入
 
-可直接通过网址安装，也可下载后用 `npm install ./jimi-pet-web-1.0.0.tgz` 安装。
+可直接通过网址安装，也可下载后用 `npm install ./jimi-pet-web-1.0.1.tgz` 安装。
 
 ```bash
-npm install https://0use.net/jimi-pet/embed/jimi-pet-web-1.0.0.tgz
+npm install https://0use.net/jimi-pet/embed/jimi-pet-web-1.0.1.tgz
 ```
 
 在组件挂载后运行，在卸载时调用 destroy。直接使用浏览器模块时，把下面的包名换成 `https://0use.net/jimi-pet/embed/jimi.esm.js`，并在 `<script type="module">` 内运行。

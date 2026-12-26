@@ -5,22 +5,24 @@
 <p align="center">一只会趴在任务栏上打盹、追蝴蝶，也会陪你专注 25 分钟的像素猫。</p>
 <p align="center">
   <a href="https://0use.net/jimi-pet/"><strong>在线试玩</strong></a> ·
-  <a href="https://github.com/0use-TE/jimi-pet/releases/download/v1.0.0/Jimi-1.0.0-setup.exe"><strong>下载 Windows 版</strong></a> ·
+  <a href="https://github.com/0use-TE/jimi-pet/releases/download/v1.0.1/Jimi-1.0.1-setup.exe"><strong>下载 Windows 版</strong></a> ·
   <a href="https://0use.net/jimi-pet/embed/">接入网站</a> ·
   <a href="https://0use.net/jimi-pet/faces/">表情册</a>
 </p>
 
-## 下载 v1.0.0
+**单宠版归档**　v1.0.1 是本仓库的最后一个版本。现有安装包、独立网页挂件和存档格式保留。基米与扣嘚的双宠开发移到 [Ouse Pets](https://github.com/0use-TE/ouse-pets)。
+
+## 下载 v1.0.1
 
 | 版本 | 下载 | 怎么打开 |
 | --- | --- | --- |
-| Windows x64 安装版 | [安装程序](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.0/Jimi-1.0.0-setup.exe) | 运行安装程序，装到当前用户 |
-| Windows x64 便携版 | [便携 ZIP](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.0/Jimi-1.0.0-portable.zip) | 解压后双击 `Jimi.exe` |
-| 浏览器离线版 | [离线 ZIP](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.0/Jimi-1.0.0-offline.zip) | 解压后用浏览器打开 `基米桌宠.html` |
+| Windows x64 安装版 | [安装程序](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.1/Jimi-1.0.1-setup.exe) | 运行安装程序，装到当前用户 |
+| Windows x64 便携版 | [便携 ZIP](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.1/Jimi-1.0.1-portable.zip) | 解压后双击 `Jimi.exe` |
+| 浏览器离线版 | [离线 ZIP](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.1/Jimi-1.0.1-offline.zip) | 解压后用浏览器打开 `基米桌宠.html` |
 
 Windows 版需要 Microsoft Edge WebView2。如果电脑上还没有这个运行时，请联网使用安装版。程序和安装包均未签名。
 
-[发布说明与全部文件](https://github.com/0use-TE/jimi-pet/releases/tag/v1.0.0) · [SHA-256 校验值](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.0/SHA256SUMS.txt) · [Windows 使用说明](windows/README.md)
+[发布说明与全部文件](https://github.com/0use-TE/jimi-pet/releases/tag/v1.0.1) · [SHA-256 校验值](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.1/SHA256SUMS.txt) · [Windows 使用说明](windows/README.md)
 
 ## 和基米玩
 
@@ -34,6 +36,7 @@ Windows 版需要 Microsoft Edge WebView2。如果电脑上还没有这个运行
 
 - **赚鱼**　每天第一次摸头得 1 条，逗蝴蝶满 20 秒得 2 条。去「赚鱼」页，等 [池塘里的鱼游进金框](docs/池塘捞鱼.png) 再收网。
 - **陪伴**　在「动作」里开启专注或猫叫。基米平时会自己散步、打盹，声音默认关闭。
+- **拎起**　每次随机出现原版、踩空气或抱爪，连续两次不重复。拖动时随手势轻摆，松开后收爪站稳。[并排看三种动作](https://0use.net/jimi-pet/tools/held.html)
 - **桌面**　拖动基米给它换个位置。右键 Windows 托盘猫头像可切换置顶、鼠标穿透和开机启动，也能找回藏起来的基米。
 - **换设备**　网页版和离线版右键桌面空白处选「存档」，Windows 版右键托盘猫头像。先导出 JSON，再到另一端导入。进度保存在本地，导入会覆盖当前进度，便签不会随存档迁移。
 
@@ -47,10 +50,10 @@ Windows 版需要 Microsoft Edge WebView2。如果电脑上还没有这个运行
 <script defer src="https://0use.net/jimi-pet/embed/jimi.js"></script>
 ```
 
-挂件默认静音，用 Shadow DOM 隔离样式。访客的进度保存在浏览器本地，各网站独立存档。在线脚本会随版本更新，固定版本可以选 [自托管 ZIP](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.0/jimi-web-1.0.0.zip) 或 [模块包](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.0/jimi-pet-web-1.0.0.tgz)。
+挂件默认静音，用 Shadow DOM 隔离样式。访客的进度保存在浏览器本地，各网站独立存档。在线脚本会随版本更新，固定版本可以选 [自托管 ZIP](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.1/jimi-web-1.0.1.zip) 或 [模块包](https://github.com/0use-TE/jimi-pet/releases/download/v1.0.1/jimi-pet-web-1.0.1.tgz)。
 
 ```bash
-npm install https://0use.net/jimi-pet/embed/jimi-pet-web-1.0.0.tgz
+npm install https://0use.net/jimi-pet/embed/jimi-pet-web-1.0.1.tgz
 ```
 
 ```js

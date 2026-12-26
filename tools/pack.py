@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """打包桌宠用的图：每个动作一张 PNG（一行 8 帧），36 个表情一张，外加清单 pet/sprites.js。
 
-用法：python tools/pack.py          打包全部动作，需要 numpy 和 pillow
-      python tools/pack.py --runs   重画并打包两种跑法，另需 scipy
+用法：python tools/pack.py          打包全部动作，需要 numpy、pillow 和 scipy
+      python tools/pack.py --runs   重画并打包两种跑法
+      python tools/pack.py --held   重画并打包拎起、悬空和落地动作
 """
 import argparse
 import json
@@ -10,6 +11,7 @@ import math
 import numpy as np
 from PIL import Image
 import anim
+import held
 import pounce
 import run
 from anim import EL, ER, REPO, tau
@@ -99,12 +101,19 @@ def job(key):
         g = np.split(np.array(Image.open(REPO / 'art/pounce.png').convert('RGBA')), pounce.N, 1)
         at = pounce.AT
         fr = [(f, pounce.MS) for f in g]
-    elif key == 'held': g = np.split(np.array(Image.open(REPO / 'art/held.png').convert('RGBA')), 10, 1); at = (-36, 42); fr = [(f, 60) for f in g]      # tools/held.py 画的
+    elif key == 'held':
+        g, at, actions = held.frames()
+        fr = [(f, 40) for f in g]
     else: fr = frames(key)
     h, w = fr[0][0].shape[:2]; rows = -(-len(fr) // COLS); S = np.zeros((rows * h, COLS * w, 4), 'uint8')
     for i, (g, _) in enumerate(fr): S[i // COLS * h:(i // COLS + 1) * h, i % COLS * w:(i % COLS + 1) * w] = g
     save(S, key)
     big = dict(w=w, h=h, x=at[0], y=at[1]) if key in ('run', 'pounce', 'held') else {}
+    if key == 'held':
+        # 起落时脚底逐帧贴地，悬空循环用统一下沿，避免蹬腿时带动整只猫。
+        extra = [max(0, int(np.nonzero(f[..., 3])[0].max()) + at[1] + 1 - 224) for f, _ in fr]
+        n = actions[0]['first']
+        big.update(actions=actions, extra=extra[:n], hang=max(extra[n:]))
     if key in ('run', 'pounce'):
         big['step'] = run.STEP if key == 'run' else pounce.STEP
     return key, dict(src=f'sprites/{key}.png', n=len(fr), ms=fr[0][1], **big), (w, h)
@@ -121,13 +130,14 @@ def pack_all():
     return data
 
 
-def pack_runs():
-    """只更新两种跑法，保留其他动作。"""
+def pack_selected(keys):
+    """只更新选定的动作。"""
     data = json.loads(MANIFEST.read_text(encoding='utf-8').removeprefix(PREFIX).rstrip().removesuffix(';'))
     if data['cols'] != COLS:
         raise ValueError('精灵图列数已变化，请先完整打包')
-    pounce.build()
-    for key in ('run', 'pounce'):
+    if 'pounce' in keys:
+        pounce.build()
+    for key in keys:
         _, data['anims'][key], _ = job(key)
     return data
 
@@ -135,6 +145,9 @@ def pack_runs():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runs', action='store_true', help='只重画和打包小跑、扑跑')
-    data = pack_runs() if parser.parse_args().runs else pack_all()
+    parser.add_argument('--held', action='store_true', help='只重画和打包拎起动作')
+    args = parser.parse_args()
+    keys = (['run', 'pounce'] if args.runs else []) + (['held'] if args.held else [])
+    data = pack_selected(keys) if keys else pack_all()
     MANIFEST.write_text(PREFIX + json.dumps(data, ensure_ascii=False) + ';\n', encoding='utf-8', newline='\n')
     print(len(data['anims']), '个动作', len(data['faces']['list']), '个表情')

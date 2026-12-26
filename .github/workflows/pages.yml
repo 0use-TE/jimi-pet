@@ -28,14 +28,21 @@ jobs:
           npm test
           npm run build:embed
       - name: 打包桌宠、表情页和网页挂件
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p _site/art _site/embed
+          mkdir -p _site/art _site/embed _site/tools
+          # 旧版 README 中的固定 npm 和 ZIP 地址也要继续可用。
+          gh release download v1.0.0 --pattern 'jimi-web-1.0.0.zip' --pattern 'jimi-pet-web-1.0.0.tgz' --dir _site/embed
+          echo '9bb73587d10cbea4b97f338f00c9d839d2e10ef60652ead3e145b43e9af6ecf5  _site/embed/jimi-web-1.0.0.zip' | sha256sum --check
+          echo '3d8c01136b9f4e6b89517a06a6d9ed9a40e457c0258f5afffcdb09a84679531b  _site/embed/jimi-pet-web-1.0.0.tgz' | sha256sum --check
           version=$(node -p "require('./package.json').version")
           cp release/web/{index.html,jimi.js,jimi.esm.js,index.d.ts,integrity.txt,README.md,CREDITS.txt} _site/embed/
           cp "release/jimi-web-$version.zip" _site/embed/
           cp "release/jimi-web-$version.zip" _site/embed/jimi-web.zip
           cp "release/jimi-pet-web-$version.tgz" _site/embed/
           cp index.html _site/
+          cp tools/held.html _site/tools/
           cp -r faces pet _site/
           cp art/title.png _site/art/
           # 域名前面有 4 小时缓存，给桌宠的文件带上版本号，更新后立刻生效

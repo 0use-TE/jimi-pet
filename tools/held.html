@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拎起基米 · 动作预览</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f7ebd5;color:#292332;font:16px/1.4 "Microsoft YaHei",sans-serif}
+main{width:min(990px, 94%);margin:14px auto}
+header,nav{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{display:flex;align-items:center;font-size:clamp(22px,3vw,31px);margin:0}
+h1:before{content:"";display:block;width:30px;height:24px;background:#ac523f;clip-path:polygon(0 0,20% 0,20% 16%,32% 16%,32% 28%,68% 28%,68% 16%,80% 16%,80% 0,100% 0,100% 80%,85% 80%,85% 100%,15% 100%,15% 80%,0 80%);margin-right:12px}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+figure{margin:0;border:3px solid #292332;background:#fffaf0;box-shadow:3px 3px #292332;min-width:0}
+figcaption{font-weight:bold;border-top:3px solid #292332;text-align:center;padding:6px 0;letter-spacing:2px}
+canvas{display:block;width:100%;image-rendering:pixelated}
+button,a{padding:6px 14px;border:2px solid #292332;background:#fffaf0;box-shadow:0 3px #292332;font:inherit;font-size:15px;font-weight:bold;color:inherit;cursor:pointer;text-decoration:none}
+button:active,a:active{transform:translateY(2px);box-shadow:0 1px #292332}
+button[aria-pressed=true]{background:#527791;color:white}
+a{background:#ffd271}
+footer{text-align:center;margin:17px 0 6px}
+@media(max-width:570px){main{max-width:530px}section{grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}button{padding:5px 9px;font-size:14px}figcaption{padding:6px 0}}
+@media(max-width:570px){figure:last-child{grid-column:1/-1;width:calc(50% - 5px);justify-self:center}}
+@media(max-width:410px){header{justify-content:center}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>拎起基米</h1>
+    <nav><button id="play">暂停</button><button id="slow" aria-pressed="false">慢放</button><button id="flip" aria-pressed="false">转身</button></nav>
+  </header>
+  <section aria-label="三种抓起反应"></section>
+  <footer><a href="../index.html">去桌面拖一拖 →</a></footer>
+</main>
+<script src="../pet/sprites.js?v=3"></script>
+<script>
+const sheet = JIMI_SPRITES.anims.held, cols = JIMI_SPRITES.cols;
+const image = new Image(), $ = id => document.getElementById(id);
+const views = sheet.actions.map((move, i) => {
+  const fig = document.createElement('figure'), label = document.createElement('figcaption');
+  const canvas = document.createElement('canvas');
+  canvas.width = 306; canvas.height = 288;
+  label.textContent = move.label;
+  fig.append(canvas, label);
+  document.querySelector('section').append(fig);
+  const ctx = canvas.getContext('2d');
+  const sky = ['#edc5c3','#a9daef','#ffd1b3'][i];
+  return {ctx, sky, move, duration:move.times.reduce((a,b) => a+b), last:-1};
+});
+let time = 0, paused = matchMedia('(prefers-reduced-motion: reduce)').matches, flip = false, speed = 1, last;
+function paint({ctx:c, sky, move}, frame) {
+  c.fillStyle = sky; c.fillRect(0,0,306,288);
+  c.fillStyle = '#fff9e8';
+  for (const [x,y] of [[44,76],[79,54],[270,71],[39,163],[259,222]]) {
+    c.fillRect(x-2,y-7,4,14); c.fillRect(x-6,y-2,12,4);
+  }
+  c.fillStyle = '#36284024';
+  c.fillRect(103,264,100,10); c.fillRect(88,267,130,4);
+  c.save();
+  if (flip) { c.translate(306,0); c.scale(-1,1); }
+  const {w,h,x,y} = sheet;
+  c.drawImage(image,frame%cols*w,Math.floor(frame/cols)*h,w,h,x + (move.key === 'classic' ? 53 : 18),y-22,w,h);
+  c.restore();
+}
+function draw() {
+  for (const v of views) {
+    let t = time % v.duration, frame = v.move.first;
+    for (const ms of v.move.times) { if (t < ms) break; t -= ms; frame++; }
+    if (frame !== v.last) { paint(v,frame); v.last = frame; }
+  }
+}
+function tick(t) {
+  if (!paused && last !== undefined) time += Math.min(100,t-last)*speed;
+  last = t;
+  draw();
+  if (!paused) requestAnimationFrame(tick);
+}
+function controls() {
+  $('play').textContent = paused ? '播放' : '暂停';
+  $('slow').setAttribute('aria-pressed',speed === .4);
+  $('flip').setAttribute('aria-pressed',flip);
+}
+image.onload = () => {
+  time = paused ? 580 : 0;
+  $('play').onclick = () => { paused = !paused; controls(); if (!paused) { last = undefined; requestAnimationFrame(tick); } };
+  $('slow').onclick = () => { speed = speed === 1 ? .4 : 1; controls(); };
+  $('flip').onclick = () => { flip = !flip; controls(); for (const v of views) v.last = -1; draw(); };
+  controls(); requestAnimationFrame(tick);
+};
+image.src = '../pet/' + sheet.src + '?v=3';
+</script>
+</body>
+</html>

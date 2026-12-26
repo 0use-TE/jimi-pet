@@ -67,7 +67,7 @@ window.startJimiDesktop = function (options = {}) {
     } },
     album: { name: '基米相册', w: 520, h: 420, x: .13, y: .06, body: () => make('div', { className: 'body album' }, faceGrid()) },
     help: { name: '怎么玩.txt', w: 430, h: 440, x: .4, y: .14, body: () => make('div', { className: 'body', innerHTML: `
-      <h3>直接上手</h3><ul><li>点它会跳，连点五下会炸毛。</li><li>按住能拎起来，松手放在哪，它就待在哪，也能站到窗口上面。想让它下来，拖到最下面就行。</li><li>鼠标在它身上来回蹭，就是在摸它。</li>
+      <h3>直接上手</h3><ul><li>点它会跳，连点五下会炸毛。</li><li>拖动拎起基米，每次有不同反应。松手放下，拖到底部就能下来。</li><li>鼠标在它身上来回蹭，就是在摸它。</li>
       <li>右键基米打开菜单，手机上是长按。</li><li>右键桌面空白的地方，可以叫它过来，或者把小鱼干放在那儿。</li></ul>
       <h3>基米小铺</h3><ul><li>右键基米或点任务栏小店。选中食物预览效果，点“喂食”才扣鱼。</li>
       <li>小鱼干、冻干、鸡肉饭、罐头都能填肚子。基米吃饱了也愿意舔猫条、闻猫薄荷。</li></ul>
@@ -370,7 +370,7 @@ window.startJimiDesktop = function (options = {}) {
   let spot; try { spot = JSON.parse(store.get('jimi-spot')) || undefined; } catch {}
   if (!spot && Number.isFinite(position)) spot = {x: position, up: 0};
   const jimi = window.jimi = createJimi({ ground: BAR, spot, size, readPixels: !!native, ledges: () => Object.values(wins).filter(w => !w.el.hidden).map(w => w.el.getBoundingClientRect()).map(r => ({ left: r.left, right: r.right, y: r.top })), onEvent: (e, food) => {
-    if (e === 'lift') { if (Math.random() < .5) cry('sad', 1800); return; }
+    if (e === 'lift') { if (food === 'paddle') sound.meow(); return; }
     if (e === 'put') { home.dropped(); return store.set('jimi-spot', JSON.stringify(jimi.spot)); }
     if (e === 'face') { if (food === 'meow') sound.meow(); return; }
     if (e === 'pat') sound.purr();

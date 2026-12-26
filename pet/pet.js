@@ -30,8 +30,10 @@
     el.style.cssText = 'pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;outline:none;';
     // 有的动作（比如尾巴往后飘）比普通一格大，画布四周留出空，猫的位置不变
     const box = Object.values(anims).map(a => ({ x: a.x || 0, y: a.y || 0, w: a.w || W, h: a.h || H })), most = f => Math.max(0, ...box.map(f));
-    const padX = most(a => Math.max(-a.x, a.x + a.w - W)), padT = most(a => -a.y), padB = most(a => a.y + a.h - H);
+    // 拎起时绕按下的位置小幅旋转，给伸出去的爪尖和尾巴留空。
+    const padX = Math.max(56, most(a => Math.max(-a.x, a.x + a.w - W))), padT = most(a => -a.y), padB = most(a => a.y + a.h - H) + 36;
     raw.width = W + 2 * padX; raw.height = H + padT + Math.max(padB, SINK);
+    cx.imageSmoothingEnabled = false;
     cv.style.cssText = 'position:absolute;max-width:none;'; el.append(cv);
     // 用 Tab 键选中时，头顶出现一个小箭头；用鼠标点、拎都不出现
     const mark = document.createElement('div'); let tab = false; mark.hidden = true;
@@ -57,21 +59,86 @@
     let perch = Math.max(0, spot?.up || 0);   // 被放在离地多高的地方，0 就是站在最下面
     const bottom = () => host.size().h - FOOT * scale;
     const floor = () => Math.max(Math.min(bottom(), -30 * scale), bottom() - perch);
-    // 被拎着：鼠标捏住后脖子，刚拎起来时晃一下，停了就不再动。swing 往左是正的，一格图是 1
-    const NAPE = [169, 66], HANG = 34;       // 捏的位置；垂着的脚比站着低几格
-    let swing = 0, spin = 0, heldAt = 0;
-    function dangle(dt) {
-      const g = { x: drag.q.x - (dir > 0 ? NAPE[0] : W - NAPE[0]) * scale, y: drag.q.y - NAPE[1] * scale }, k = 1 - Math.exp(-dt / 60);
-      drag.off.x -= drag.off.x * k; drag.off.y -= drag.off.y * k;     // 一开始抓在哪都行，很快滑到后脖子
-      x = clampX(g.x + drag.off.x); y = Math.min(bottom() - HANG * scale, Math.max(-40 * scale, g.y + drag.off.y)); host.place(x, y);
-      for (let t = dt / 1000; t > 0; t -= .016) { const h = Math.min(t, .016); spin -= (64 * swing + 5 * spin) * h; swing += spin * h; }
-      if (now - heldAt > 1000) swing = spin = 0;
-      frame = (now - heldAt < 700 ? 2 : 7) + Math.max(-2, Math.min(2, Math.round(swing * dir))); // 前 5 格吓一跳，后 5 格委屈
+    // 每次抓起换一段循环；前四帧从站姿垂下，后四帧负责收腿落地。
+    const liftSheet = anims.held, transitions = liftSheet.extra.length, enter = transitions / 2;
+    const moves = liftSheet.actions.map(a => ({ ...a, duration: a.times.reduce((sum, ms) => sum + ms, 0) }));
+    let lastMove = null, landing = null;
+    function pickUp() {
+      // 只在真正拖动时抽一次，同一次抓起不会换姿势。
+      const choices = moves.filter(move => move !== lastMove);
+      const move = choices[Math.floor(Math.random() * choices.length)] ?? moves[0];
+      lastMove = move;
+      Object.assign(drag, { moved: true, move, since: now, lastX: drag.p.x, angle: 0, spin: 0 });
+      up = 0; home = landed = landing = null; called = false; laps = 0; clicks = [];
+      bubble(); start('held'); onEvent('lift', move.key);
+      hits.forEach(h => h.style.cursor = 'grabbing');
     }
-    function settle() {                       // 松手：放在哪就待在哪；离地面或窗口上边很近，就站上去
-      const feet = y + (FOOT + HANG) * scale, mid = x + W * scale / 2, near = 34 * scale, low = host.size().h;
+    function heldFrame(age, move) {
+      // 原版是斜着垂下来的，起落只经过半悬空的姿势。
+      const intro = (move.key === 'classic' ? 2 : enter) * liftSheet.ms;
+      if (age < intro) return Math.floor(age / liftSheet.ms);
+      let t = (age - intro) % move.duration;
+      for (let i = 0; i < move.times.length; i++) {
+        if (t < move.times[i]) return move.first + i;
+        t -= move.times[i];
+      }
+      return move.first;
+    }
+    const extension = () => liftSheet.extra[frame] ?? liftSheet.hang;
+    function dangle(dt) {
+      frame = heldFrame(now - drag.since, drag.move);
+      // 保留按下时的抓点，不把胸口或尾巴吸到后颈。脚底靠近任务栏时让出垂腿的高度。
+      const classic = drag.move.key === 'classic';
+      const progress = Math.min(1, (now - drag.since) / ((classic ? 2 : enter) * liftSheet.ms));
+      const paw = classic ? (liftSheet.x + liftSheet.w - W) * progress * scale : 0;
+      const tail = classic ? -liftSheet.x * progress * scale : 0;
+      const left = dir < 0 ? paw : tail, right = maxX() - (dir > 0 ? paw : tail);
+      const top = -30 * scale, low = bottom() - extension() * scale;
+      x = clampX(Math.max(left, Math.min(right, drag.q.x - drag.grip.x * scale)));
+      y = Math.min(low, Math.max(top, drag.q.y - drag.grip.y * scale));
+      host.place(x, y);
+      if (!dt) return;
+      // 只有水平移动才带动摆动。鼠标停住后回正，四肢和表情继续播放。
+      const speed = (drag.q.x - drag.lastX) / (scale * dt);
+      const tilt = Math.max(-11, Math.min(11, speed * 9));
+      drag.lastX = drag.q.x;
+      for (let t = dt / 1000; t > 0; t -= .012) {
+        const h = Math.min(t, .012);
+        drag.spin += (300 * (tilt - drag.angle) - 22 * drag.spin) * h;
+        drag.angle += drag.spin * h;
+      }
+      // 贴边时逐渐减小角度，避免爪子或尾尖转出屏幕。
+      const limit = Math.max(0, Math.min(x - left, right - x, y - top, low - y) / (5 * scale));
+      drag.angle = Math.max(-limit, Math.min(limit, drag.angle));
+    }
+    function settle(grab) {                  // 靠近地面或窗口上边就站上去
+      const feet = y + (FOOT + extension()) * scale, mid = x + W * scale / 2, near = 34 * scale, low = host.size().h;
       const edge = ledges().filter(l => mid > l.left && mid < l.right && l.y - feet > -2 * near && l.y - feet < 3 * near && l.y > (FOOT - 40) * scale).sort((a, b) => Math.abs(a.y - feet) - Math.abs(b.y - feet))[0];
-      perch = low - feet < near ? 0 : low - (edge ? edge.y : feet); start('fall'); onEvent('put');
+      perch = low - feet < near ? 0 : low - (edge ? edge.y : feet);
+      // 快速松手从相应的半空姿势收腿，不先切到完全悬空或跳跃的帧。
+      const first = frame < enter ? transitions - 1 - frame : grab.move.key === 'classic' ? enter + 1 : enter;
+      // 踩空气或抱爪时沿最近的半圈收腿，至多用 96 毫秒。
+      const move = grab.move, phase = frame - move.first, n = move.times.length;
+      const distance = phase < 0 || move.key === 'classic' ? 0 : phase < n / 2 ? -phase : n - phase;
+      const count = Math.min(4, Math.abs(distance));
+      const retract = Array.from({length: count}, (_, i) => frame + Math.round(distance * i / count));
+      landing = { first, retract, from: y, since: now, tilt: grab.angle, angle: grab.angle, grip: grab.grip };
+      start('fall', retract[0] ?? first); onEvent('put');
+    }
+    function land() {
+      const { first, retract, since, tilt, from } = landing, age = now - since;
+      const fold = Math.floor(age / 24);
+      landing.angle = tilt * Math.max(0, 1 - age / (enter * liftSheet.ms));
+      if (fold < retract.length) { frame = retract[fold]; return; }
+      const step = (age - retract.length * 24) / liftSheet.ms;
+      if (step >= transitions - first) {
+        y = floor(); landing = null; idle();
+      } else {
+        frame = first + Math.floor(step);
+        const t = step / (transitions - first);
+        y = Math.min(bottom() - extension() * scale, from + (floor() - from) * t);
+      }
+      host.place(x, y);
     }
     const maxX = () => Math.max(0, host.size().w - W * scale);
     const clampX = v => Math.min(maxX(), Math.max(0, v));
@@ -286,11 +353,20 @@
       return JUMP * scale * 4 * u * (1 - u);
     }
     function draw() {
-      const held = act === 'held' || act === 'fall', name = act === 'fall' ? 'hop' : act, f = act === 'fall' ? AIR : frame, k = act === 'calm' ? show[0][0] : '', shade = perch > 0 && !held && act !== 'hop', key = name + f + dir + k + shade;
+      const suspended = act === 'held' ? drag : act === 'fall' ? landing : null;
+      const airborne = act === 'fall' && !landing;
+      const name = suspended ? 'held' : airborne ? 'hop' : act, f = airborne ? AIR : frame;
+      const k = act === 'calm' ? show[0][0] : '', shade = perch > 0 && !suspended && !airborne && act !== 'hop';
+      const angle = suspended ? Math.round(suspended.angle) : 0;
+      const key = name + f + dir + k + shade + (angle ? '/' + [angle, suspended.grip.x, suspended.grip.y] : '');
       if (key === drawn || !img[name].complete || !img.faces.complete) return;
       drawn = key; const curl = act === 'doze' && frame >= CURL && frame < WAKE; if (curl !== lying) { lying = curl; layout(); }
       const a = anims[name], w = a.w || W, h = a.h || H;
       cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, raw.width, raw.height); cx.setTransform(dir, 0, 0, 1, padX + (dir > 0 ? 0 : W), padT);
+      if (angle) {
+        const pivot = suspended.grip, px = dir > 0 ? pivot.x : W - pivot.x;
+        cx.translate(px, pivot.y); cx.rotate(dir * angle * Math.PI / 180); cx.translate(-px, -pivot.y);
+      }
       if (shade) { cx.fillStyle = 'rgba(23,18,26,.26)'; for (const [l, t, w, h] of [[62, 221, 124, 2], [48, 223, 152, 4], [62, 227, 124, 2]]) cx.fillRect(l, t, w, h); } // 放在高处时脚下有影子
       cx.drawImage(img[name], f % cols * w, Math.floor(f / cols) * h, w, h, a.x || 0, (a.y || 0) + sink(), w, h);
       if (k) { const i = faceAt[dir < 0 && { left: 'right', right: 'left' }[k] || k]; // 图翻转时左右对调
@@ -302,7 +378,8 @@
       if (gone === 'away') return requestAnimationFrame(tick);
       dropFood(dt); fly(dt);
       if (act === 'calm' && now >= showEnd) { show = show.slice(1); if (show.length) { showEnd = now + show[0][1]; onEvent('face', show[0][0]); } else { const f = frame; idle(); if (act === 'idle') frame = f; } }
-      if (act === 'fall') {
+      if (act === 'fall' && landing) land();
+      else if (act === 'fall') {
         vy += 3000 * dt / 1000; y += vy * dt / 1000;
         if (vy > 0 && y >= floor()) { y = floor(); start('hop', LAND); }
         host.place(x, y);
@@ -316,7 +393,7 @@
     }
 
     function poke() {                         // 点一下：睡着就叫醒，平时蹦一下，连点五下炸毛
-      if (hunt) return;                       // 抓老鼠时点歪了不算
+      if (hunt || drag?.moved || act === 'fall') return;
       touched = now; clicks = clicks.filter(t => now - t < 2500); clicks.push(now);
       if (act === 'doze') { clicks = []; if (frame < WAKE) start('doze', WAKE); }
       else if (clicks.length >= 5) { clicks = []; start('arch'); onEvent('angry'); }
@@ -331,7 +408,9 @@
     el.addEventListener('pointerdown', e => {
       if (e.button || e.ctrlKey || drag) return;
       if (e.pointerType === 'touch') { const id = e.pointerId; setTimeout(() => { if (drag?.id === id && !drag.moved && drag.at === e.timeStamp) menu(); }, 500); }
-      const p = host.point(e); drag = { id: e.pointerId, p, x, y, moved: false, at: e.timeStamp }; e.target.setPointerCapture(e.pointerId);
+      const p = host.point(e), grip = { x: (p.x - x) / scale, y: (p.y - y + up) / scale };
+      drag = { id: e.pointerId, p, grip, moved: false, at: e.timeStamp };
+      e.target.setPointerCapture(e.pointerId);
     });
     function pat() { touched = now; clicks = []; emote(...(onEvent('pat') || [['happy', 1800]])); }
     function stroke(e) {                      // 鼠标在身上来回蹭就是摸
@@ -342,16 +421,21 @@
     }
     el.addEventListener('pointermove', e => {
       if (!drag) return stroke(e);
-      if (!drag || e.pointerId !== drag.id) return;
+      if (e.pointerId !== drag.id) return;
       const p = host.point(e), dx = p.x - drag.p.x, dy = p.y - drag.p.y;
       if (!drag.moved && Math.hypot(dx, dy) < 5) return;
-      if (!drag.moved) { y -= up; up = 0; bubble(); Object.assign(drag, { moved: true, off: { x: x - p.x + (dir > 0 ? NAPE[0] : W - NAPE[0]) * scale, y: y - p.y + NAPE[1] * scale } }); swing = 0; spin = 28; home = landed = null; heldAt = now; start('held', 2); onEvent('lift'); hits.forEach(h => h.style.cursor = 'grabbing'); }
+      if (!drag.moved) pickUp();
       drag.q = p;
     });
     const drop = e => {
       if (!drag || e.pointerId !== drag.id) return;
-      const moved = drag.moved; drag = null; hits.forEach(h => h.style.cursor = 'grab');
-      if (moved) { touched = now; vy = 0; settle(); } else if (e.type === 'pointerup') poke();
+      const grab = drag;
+      if (grab.moved) {
+        if (e.type === 'pointerup') grab.q = host.point(e);
+        dangle(0); // 松得比动画帧快也要用最后一次指针位置
+      }
+      drag = null; hits.forEach(h => h.style.cursor = 'grab');
+      if (grab.moved) { touched = now; vy = 0; settle(grab); } else if (e.type === 'pointerup') poke();
     };
     el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop); el.addEventListener('lostpointercapture', drop);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) poke(); } });
@@ -364,7 +448,7 @@
     return {
       el,
       do(name, at, item) {                          // walk / run / hop / butterfly / doze / arch / idle / feed / pat / tease / come
-        if (hunt || gone || drag || act === 'fall' || food || play) return false;
+        if (name === 'held' || hunt || gone || drag || act === 'fall' || food || play) return false;
         if (/^(come|walk|run|doze|feed|tease)$/.test(name)) home = landed = null;
         if (name === 'feed') return feed(at, item);
         if (name === 'come') return come(at);
@@ -398,7 +482,7 @@
       set hold(v) { hold = v; if (v && !gone && (act === 'walk' || act === 'run' || act === 'pounce') && !food && !play) { laps = 0; idle(); } }, // 菜单开着时先站住
       get drawKey() { return drawn; },
       get spot() { return { x: maxX() ? x / maxX() : 0, up: perch }; },
-      get state() { return { act, perch, gone, says: talkEnd ? talk.textContent : null, up, show: act === 'calm' ? show[0][0] : null, food: !!food, play: !!play, frame, x, y, dir, scale, floor: floor(), maxX: maxX() }; },
+      get state() { return { act, pickup: drag?.move?.key ?? null, perch, gone, says: talkEnd ? talk.textContent : null, up, show: act === 'calm' ? show[0][0] : null, food: !!food, play: !!play, frame, x, y, dir, scale, floor: floor(), maxX: maxX() }; },
     };
   };
 })();

@@ -91,6 +91,30 @@
     if (sessionStorage.getItem('reloading')) {
       assert(state().fish === 4 && !state().order, 'reloaded balance');
       await report({stage:'persisted',fish:state().fish});
+      // 在隔离配置内走真实的拎起、循环、收腿和落地。合成指针没有系统捕获对象。
+      jimi.stay = true;
+      const seen = [];
+      const pointer = (type, x, y) => c.dispatchEvent(new PointerEvent(type, {
+        bubbles:true, pointerId:71, pointerType:'mouse', clientX:x, clientY:y,
+        buttons:type === 'pointerup' ? 0 : 1,
+      }));
+      const moves = JIMI_SPRITES.anims.held.actions;
+      for (let i = 0; i < 5; i++) {
+        const s = jimi.state, x = s.x + 125*s.scale, y = s.y + 125*s.scale;
+        c.setPointerCapture = () => {};
+        try { pointer('pointerdown', x, y); } finally { delete c.setPointerCapture; }
+        pointer('pointermove', x, y - 100*s.scale);
+        const move = moves.find(a => a.key === jimi.state.pickup);
+        assert(move && move.key !== seen.at(-1), 'invalid or repeated pickup');
+        await until(() => jimi.state.act === 'held' && jimi.state.frame >= move.first + 1, 'no pickup ' + move.key);
+        assert(jimi.state.pickup === move.key && jimi.drawKey.startsWith('held'), 'wrong pickup');
+        assert(c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i) => i%4 === 3 && v > 200), 'empty pickup');
+        seen.push(jimi.state.pickup);
+        pointer('pointerup', x, y - 100*s.scale);
+        await until(() => jimi.state.act === 'idle', 'failed to land');
+        assert(jimi.state.y === jimi.state.floor, 'floating after drop');
+      }
+      await report({stage:'pickup',moves:seen});
       await report({done:true,stage:'finished'});
       return;
     }

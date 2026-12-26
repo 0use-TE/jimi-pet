@@ -1,10 +1,13 @@
 """用独立的 Chromium 上下文验证网页交互，不读取或修改玩家存档。"""
 from pathlib import Path
+import sys
 import unittest
 
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from standalone import desktop
 
 
 class Desktop(unittest.TestCase):
@@ -15,7 +18,7 @@ class Desktop(unittest.TestCase):
         cls.browser = cls.playwright.chromium.launch()
         cls.addClassCleanup(cls.browser.close)
 
-    def open_page(self, mobile=False):
+    def open_page(self, mobile=False, inline=False):
         width, height = (320, 568) if mobile else (800, 600)
         page = self.browser.new_page(viewport={'width': width, 'height': height},
                                      is_mobile=mobile, has_touch=mobile)
@@ -27,7 +30,12 @@ class Desktop(unittest.TestCase):
         self.addCleanup(self.assertEqual, errors, [])
         page.clock.install(time=1700000000)
         page.clock.pause_at(1700000002)
-        page.goto((ROOT / 'index.html').as_uri())
+        if inline:
+            # 用带内嵌精灵图的离线版检查像素，避免 file:// 跨文件画布读取限制。
+            page.route('https://jimi.test/', lambda route: route.fulfill(content_type='text/html; charset=utf-8', body=desktop()))
+            page.goto('https://jimi.test/')
+        else:
+            page.goto((ROOT / 'index.html').as_uri())
         page.clock.run_for(32)
         return page
 
@@ -89,6 +97,115 @@ class Desktop(unittest.TestCase):
         self.assertIn(len(turns), (2, 3, 4))
         self.assertEqual(turns[:-1], [[1, 'pounce']] * (len(turns) - 1))
         self.assertEqual(turns[-1], [1, 'idle'])
+
+    def grab(self, page, dx=32, dy=-90, roll=None):
+        s = page.evaluate('jimi.state')
+        x = s['x'] + 125*s['scale']
+        y = s['y'] + 136*s['scale']
+        page.mouse.move(x, y)
+        page.mouse.down()
+        if roll is not None:
+            page.evaluate("r => { window.originalRandom = Math.random; Math.random = () => r; }", roll)
+        try:
+            page.mouse.move(x+dx, y+dy)
+        finally:
+            if roll is not None:
+                page.evaluate("Math.random = window.originalRandom; delete window.originalRandom")
+        return s
+
+    def test_pickup_cycles_and_landing(self):
+        page = self.open_page()
+        page.evaluate("jimi.stay = true; jimi.do('idle')")
+        # 同一随机值在排除上一动作后会选出不同的结果。也覆盖从后往前选的情况。
+        for roll, key in [(0, 'classic'), (0, 'paddle'), (.99, 'cuddle'), (.99, 'paddle'),
+                          (0, 'classic'), (.99, 'cuddle'), (0, 'classic')]:
+            with self.subTest(move=key):
+                old = self.grab(page, roll=roll)
+                page.clock.run_for(640)
+                s = page.evaluate('jimi.state')
+                self.assertEqual((s['act'], s['pickup']), ('held', key))
+                self.assertAlmostEqual(s['x'], old['x']+32, delta=.1)
+                # 连续七次上拖，最后一次会到屏幕顶边。
+                self.assertAlmostEqual(s['y'], max(-30*s['scale'], old['y']-90), delta=.1)
+                page.clock.run_for(600)
+                poses = set()
+                for _ in range(6):
+                    page.clock.run_for(100)
+                    self.assertEqual(page.evaluate('jimi.state.pickup'), key)
+                    poses.add(page.evaluate('jimi.state.frame'))
+                if key != 'classic':  # 原版在委屈表情处停留较久
+                    self.assertGreaterEqual(len(poses), 3, 'held animation froze')
+                page.mouse.up()
+                self.assertEqual(page.evaluate('jimi.state.act'), 'fall')
+                page.clock.run_for(80)
+                self.assertTrue(page.evaluate("jimi.drawKey.startsWith('held')"))
+                page.clock.run_for(210)
+                s = page.evaluate('jimi.state')
+                self.assertEqual((s['act'], s['pickup']), ('idle', None))
+                self.assertAlmostEqual(s['floor'], s['y'])
+                self.assertEqual(page.evaluate("JSON.parse(localStorage['jimi-spot'])"), page.evaluate("jimi.spot"))
+
+    def test_quick_drop_cancel_and_nap(self):
+        page = self.open_page()
+        page.evaluate("jimi.stay = true; jimi.do('idle')")
+        # 快速松手发生在下一次 requestAnimationFrame 之前。
+        old = self.grab(page, 110, -78)
+        page.mouse.up()
+        page.clock.run_for(280)
+        self.assertAlmostEqual(page.evaluate('jimi.state.x'), old['x']+110, delta=.1)
+        self.assertEqual(page.evaluate('jimi.state.act'), 'idle')
+        self.assertGreater(page.evaluate('jimi.state.perch'), 60)
+        page.evaluate("jimi.do('doze')")
+        page.clock.run_for(1600)
+        self.grab(page)
+        page.clock.run_for(580)
+        nap_move = page.evaluate('jimi.state.pickup')
+        self.assertIn(nap_move, ['classic', 'paddle', 'cuddle'])
+        page.evaluate("""() => jimi.el.dispatchEvent(new PointerEvent('pointercancel', {pointerId:1}))""")
+        page.mouse.up()
+        page.clock.run_for(300)
+        self.assertEqual(page.evaluate('jimi.state.act'), 'idle')
+        self.assertGreater(page.evaluate('jimi.state.x'), 100)
+        self.grab(page)
+        page.clock.run_for(350)
+        self.assertNotEqual(page.evaluate('jimi.state.pickup'), nap_move)
+        page.mouse.move(795, 597)
+        page.clock.run_for(350)
+        page.mouse.up()
+        page.clock.run_for(300)
+        self.assertEqual(page.evaluate('jimi.state.perch'), 0)
+        self.assertEqual(page.evaluate('jimi.state.act'), 'idle')
+
+    def test_pickup_edges_and_inertia(self):
+        page = self.open_page(inline=True)
+        page.evaluate("jimi.stay = true; jimi.do('idle')")
+        self.grab(page, roll=0)
+        page.clock.run_for(400)
+        self.assertEqual(page.evaluate('jimi.state.pickup'), 'classic')
+        for x in range(360, 501, 20):
+            page.mouse.move(x, 250)
+            page.clock.run_for(16)
+        self.assertIn('/', page.evaluate("jimi.drawKey"))
+        page.clock.run_for(480)
+        self.assertNotIn('/', page.evaluate("jimi.drawKey"))
+        # 贴边摆动时，画布可以越界，有颜色的像素必须完整。
+        for x, y in [(799, 0), (0, 0), (0, 599), (799, 599)]:
+            page.mouse.move(x, y)
+            page.clock.run_for(1650)
+            clipped = page.evaluate("""() => {
+              const c = jimi.el.querySelector('canvas'), r = c.getBoundingClientRect();
+              const data = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+              return data.some((alpha,i) => {
+                if (i%4 !== 3 || alpha <= 86) return false;
+                const x = r.left + Math.floor(i/4 % c.width)*r.width/c.width;
+                const y = r.top + Math.floor(i/4/c.width)*r.height/c.height;
+                return x < 0 || y < 0 || x >= innerWidth || y >= jimi.state.y + 278*jimi.state.scale;
+              });
+            }""")
+            self.assertFalse(clipped, (x,y))
+        page.mouse.up()
+        page.clock.run_for(320)
+        self.assertEqual(page.evaluate('jimi.state.act'), 'idle')
 
     def test_come_then_feed(self):
         page = self.open_page()
