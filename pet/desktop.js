@@ -5,8 +5,11 @@
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
   // ---- 像素图标 ----
-  const INK = { K: '#17121a', W: '#fdf4e6', G: '#b79f8b', Y: '#f2c14e', D: '#b9812a', L: '#fbe3a0', S: '#8dc0d8', H: '#6d9b72', P: '#eaa79b', B: '#c7a98f', E: '#7a6254', C: '#fdf4e6', N: '#a8453f' };
+  const INK = { R: '#d76651', K: '#17121a', W: '#fdf4e6', G: '#b79f8b', Y: '#f2c14e', D: '#b9812a', L: '#fbe3a0', S: '#8dc0d8', H: '#6d9b72', P: '#eaa79b', B: '#c7a98f', E: '#7a6254', C: '#fdf4e6', N: '#a8453f' };
   const ICON = {
+    bag: '................|......KKKK......|.....KBBBBK.....|...KKKKKKKKKK...|..KYYYYYYYYYYK..|..KYLLYYYYYYDK..|..KKKKKKKKKKKK..|.KKYDDDDDDDDKKK.|.KBKYYKKKKYYKBK.|.KBKRRRRRRNRKBK.|.KBKRKWWKRNKKBK.|.KBKRRRRRRNNKBK.|.KKKNNNNNNNNKKK.|..KDDDDDDDDDDK..|...KKKKKKKKKK...|................',
+    clock: '................|..KKK......KKK..|.KRRRK.KK.KRRRK.|KRRKKKKKKKKKKRRK|.KKKRWWWWWWRKKK.|..KRWWWWKWWWRK..|.KRWWWWKWWWWWRK.|.KRWSWWKWWWKWRK.|.KRWWWWKKKKWWRK.|.KRWWWWWWWWWWRK.|..KRWWSWWWSSRK..|..KNRSSSSSSRNK..|...KNNRRRRNNK...|...KDKKKKKKDK...|..KKK......KKK..|................',
+    shop: '................|...KKKKKKKKKK...|..KRRWWRRWWRRK..|..KRRWWRRWWRRK..|.KRRRWWRRWWRRRK.|KRRRWWWRRWWWRRRK|KNNNCCCNNCCCNNNK|.KKKKKKKKKKKKKK.|..KWWWWWWWWWWK..|..KKKKKKWKKKWK..|..KSSWSKWKTSKK..|..KSWSSKWKTTKK..|..KKKKKKWKKYKK..|..KCCCCCWKTTKK..|.KKKKKKKKKKKKKK.|................',
     help: '................|..KKKKKKKKK.....|..KWWWWWWWKK....|..KWWWWWWWKWK...|..KWWWWWWWKKKK..|..KWGGGGGWWWWK..|..KWWWWWWWWWWK..|..KWGGGGGGGGWK..|..KWWWWWWWWWWK..|..KWGGGGGGGGWK..|..KWWWWWWWWWWK..|..KWGGGGGGWWWK..|..KWWWWWWWWWWK..|..KWWWWWWWWWWK..|..KKKKKKKKKKKK..|................',
     note: '................|.KKKKKKKKKKKKKK.|.KYYYYYYYYYYYYK.|.KYDDDDDDDDDDYK.|.KYYYYYYYYYYYYK.|.KYDDDDDDDDYYYK.|.KYYYYYYYYYYYYK.|.KYDDDDDDDDDDYK.|.KYYYYYYYYYYYYK.|.KYDDDDDYYYYYYK.|.KYYYYYYYYYYYYK.|.KYYYYYYYYYKKKK.|.KYYYYYYYYYKLK..|.KYYYYYYYYYKK...|.KKKKKKKKKKK....|................',
     album: '................|.KKKKKKKKKKKKKK.|.KWWWWWWWWWWWWK.|.KWSSSSSSSSSSWK.|.KWSSSSSSSYYSWK.|.KWSSSSSSSYYSWK.|.KWSSSHSSSSSSWK.|.KWSSHHHSSHSSWK.|.KWSHHHHHHHHSWK.|.KWHHHHHHHHHHWK.|.KWHHHHHHHHHHWK.|.KWWWWWWWWWWWWK.|.KWWWWWWWWWWWWK.|.KKKKKKKKKKKKKK.|................|................',
@@ -63,19 +66,32 @@
 
   // ---- 表情小图：站姿的头加上表情贴片 ----
   const load = src => { const i = new Image(); i.src = src; return i; }, body = load(S.anims.calm.src), patch = load(S.faces.src), cut = { x: 34, w: S.faces.w - 34, h: 134 };
+  function facePic(key) {
+    const c = make('canvas', { width: cut.w, height: cut.h }), g = c.getContext('2d'), F = S.faces;
+    const i = F.list.findIndex(f => f.key === key);
+    Promise.all([body.decode(), patch.decode()]).then(() => {
+      g.drawImage(body, F.x + cut.x, F.y, cut.w, cut.h, 0, 0, cut.w, cut.h);
+      g.drawImage(patch, i % S.cols * F.w + cut.x, Math.floor(i / S.cols) * F.h, cut.w, cut.h, 0, F.dy[0], cut.w, cut.h);
+    }, () => {});
+    return c;
+  }
   function faceGrid() {
     const box = make('div', { className: 'faces' });
-    S.faces.list.forEach((f, i) => {
-      const c = make('canvas', { width: cut.w, height: cut.h }), g = c.getContext('2d'), F = S.faces;
-      const draw = () => { g.clearRect(0, 0, cut.w, cut.h); g.drawImage(body, F.x + cut.x, F.y, cut.w, cut.h, 0, 0, cut.w, cut.h); g.drawImage(patch, i % S.cols * F.w + cut.x, Math.floor(i / S.cols) * F.h, cut.w, cut.h, 0, F.dy[0], cut.w, cut.h); };
-      Promise.all([body.decode(), patch.decode()]).then(draw, () => {});
-      box.append(make('button', { onclick: () => jimi.emote(f.key), title: f.name }, c, f.name));
-    });
+    for (const f of S.faces.list) box.append(make('button', { onclick: () => jimi.emote(f.key), title: f.name }, facePic(f.key), f.name));
     return box;
   }
 
   // ---- 窗口 ----
+  let shop;
   const APPS = {
+    shop: { name: '基米小铺', w: 564, h: 358, x: .32, y: .07, body() {
+      const jobIcons = {
+        pat: icon('cat'), tease: make('img', { src: S.toy.src, alt: '' }), hunt: hunt.pic(),
+        fur: JIMI_FUR(), trip: icon('bag'), focus: icon('clock'),
+      };
+      shop = createShop({ make, fishIcon, facePic, jobIcons, care, state: shopState, serve: serveFood, act: shopAction });
+      return shop.el;
+    } },
     note: { name: '便签', w: 340, h: 300, x: .64, y: .1, body() {
       const t = make('textarea', { value: store.get('jimi-note') || '', placeholder: '随便写点什么，会自动保存', spellcheck: false }); t.setAttribute('aria-label', '便签');
       t.oninput = () => store.set('jimi-note', t.value); return make('div', { className: 'body full' }, t);
@@ -84,8 +100,14 @@
     help: { name: '怎么玩.txt', w: 430, h: 440, x: .4, y: .14, body: () => make('div', { className: 'body', innerHTML: `
       <h3>直接上手</h3><ul><li>点它会跳，连点五下会炸毛。</li><li>按住能拎起来，松手放在哪，它就待在哪，也能站到窗口上面。想让它下来，拖到最下面就行。</li><li>鼠标在它身上来回蹭，就是在摸它。</li>
       <li>右键基米打开菜单，手机上是长按。</li><li>右键桌面空白的地方，可以叫它过来，或者把小鱼干放在那儿。</li></ul>
-      <h3>小鱼干从哪来</h3><ul><li>每天第一次打开，送你 5 条。连着来，每天多送 1 条，最多多 5 条。</li><li>开着陪它，每半小时送 1 条，一天最多 4 条。</li><li>摸它 5 次掉一团毛，2 团在“吃的”里换 1 条鱼，一天最多掉 6 团。</li><li>右键基米，让它出门抓老鼠，10 分钟后带 3～6 条回来，一天 3 次。关掉网页时间也照算，太饿了它跑不动。</li><li>用完了也别急，隔十分钟会找到一条。</li><li>小鱼干还能换别的：右键基米，“吃的”里有冻干、猫条、猫薄荷和罐头，点一下就买来喂它。</li></ul>
-      <h3>抓老鼠小游戏</h3><ul><li>右键基米，游戏里选“抓老鼠”，一局 10 秒。</li><li>老鼠会从图标、窗口、任务栏后面探头，点中它，基米就扑过去抓。玩完它会回到原来的位置。</li><li>每抓 3 只换一条小鱼干，一局最多 3 条，一天最多 6 条。</li></ul>
+      <h3>基米小铺</h3><ul><li>右键基米或点任务栏小店。选中食物预览效果，点“喂食”才扣鱼。</li>
+      <li>小鱼干、冻干、鸡肉饭、罐头都能填肚子。基米吃饱了也愿意舔猫条、闻猫薄荷。</li></ul>
+      <h3>赚鱼</h3><ul><li>金框亮起时点“收网”或池塘。每次 2 条，每天 3 次，捞空不扣次数。</li>
+      <li>每天第一次摸摸头送 1 条。陪它逗蝴蝶满 20 秒送 2 条，每天可领 2 次。</li>
+      <li>每摸 5 次掉 1 团毛，每天最多 6 团。小铺里攒 2 团就能换 1 条鱼。</li>
+      <li>每天来送 5 条，连续来每天多送 1 条，最多多送 5 条。开着陪它每半小时再送 1 条，每天最多 4 条。</li>
+      <li>出门抓老鼠，10 分钟带回 3～6 条，每天能去 3 次。太饿了跑不动。关掉网页也照算。</li><li>鱼干用光后，等 10 分钟会找到 1 条。</li></ul>
+      <h3>抓老鼠小游戏</h3><ul><li>右键基米，游戏里选“抓老鼠”，一局 10 秒。</li><li>老鼠会从图标、窗口、任务栏后面探头，点中它，基米就扑过去抓。玩完它会回到原来的位置。</li><li>每抓 3 只换 1 条小鱼干。只抓到 1～2 只也有 1 条，一局最多 3 条，一天最多 6 条。</li></ul>
       <h3>东西</h3><ul><li>右键基米，“东西”里能用小鱼干买猫窝、纸箱、毛线球，再点一下可以收起来。</li><li>摆出来的能左右拖，点一下就叫它去用，把它放进去也行。</li><li>它出门偶尔会捡回纪念品，一共 12 样，集齐送 20 条小鱼干。</li></ul>
       <h3>陪你做事</h3><ul><li>“动作”里有“陪我专注”，25 分钟里它安静睡觉，到点叫你，送 2 条小鱼干，一天最多送 3 次。</li><li>声音是真猫的录音，默认关着，“动作”里点“出声”打开。</li></ul>
       <h3>怎么养</h3><ul><li>肚子大约 8 小时会空，喂小鱼干能填饱。太饱了它不吃，早中晚饭点会来讨。</li>
@@ -97,29 +119,42 @@
   function mark() {
     const front = Object.values(wins).filter(w => !w.el.hidden).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
     for (const k in APPS) { const w = wins[k]; w?.el.classList.toggle('front', w === front); APPS[k].btn.className = (w ? 'open' : '') + (w && w === front ? ' front' : ''); }
+    shop?.update();
     return front;
   }
   function keep(w) {                          // 窗口不能拖到找不回来
-    const W = innerWidth, H = innerHeight - BAR; w.el.style.width = Math.min(APPS[w.k].w, W - 16) + 'px'; w.el.style.height = Math.min(APPS[w.k].h, H - 16) + 'px';
+    const W = innerWidth, H = innerHeight - BAR, store = w.k === 'shop';
+    const h = Math.min(store && W < 640 ? 508 : APPS[w.k].h, H - 16);
+    w.el.style.width = Math.min(APPS[w.k].w, W - 16) + 'px'; w.el.style.height = h + 'px';
+    if (store) {
+      w.x = Math.max(8, Math.min(w.x, W - Math.min(APPS[w.k].w, W - 16) - 8));
+      w.y = Math.max(8, Math.min(w.y, H - h - 8));
+    }
     w.x = Math.min(W - 80, Math.max(80 - w.el.offsetWidth, w.x)); w.y = Math.min(H - 40, Math.max(0, w.y)); w.el.style.left = w.x + 'px'; w.el.style.top = w.y + 'px';
   }
   function show(k) {
     let w = wins[k];
     if (!w) {
       const a = APPS[k], el = make('section', { className: 'win' }), head = make('header'), n = Object.keys(wins).length; el.setAttribute('aria-label', a.name);
-      const hide = make('button', { className: 'min', title: '最小化', onclick: () => { el.hidden = true; mark(); } }, make('i')), close = make('button', { className: 'close', title: '关闭', onclick: () => { el.remove(); delete wins[k]; mark(); } }, make('i'));
+      el.dataset.app = k;
+      const hide = make('button', { className: 'min', title: '最小化', onclick: () => { el.hidden = true; mark(); } }, make('i')), close = make('button', { className: 'close', title: '关闭', onclick: () => { el.remove(); delete wins[k]; mark(); if (k === 'shop') shop = null; } }, make('i'));
       hide.setAttribute('aria-label', '最小化'); close.setAttribute('aria-label', '关闭');
       head.append(make('span', { textContent: a.name }), hide, close); el.append(head, a.body()); $('wins').append(el);
       w = wins[k] = { k, el, x: innerWidth < 640 ? 8 : Math.min(innerWidth * a.x, innerWidth - a.w - 12), y: innerWidth < 640 ? 24 + n * 40 : innerHeight * a.y };
+      if (k === 'shop') {
+        w.x = Math.max(8, (innerWidth - a.w) / 2);
+        w.y = Math.max(8, Math.min(w.y, innerHeight - BAR - a.h - 132));
+      }
       el.addEventListener('pointerdown', () => raise(k)); el.addEventListener('focusin', () => raise(k));
       let d = null; head.addEventListener('pointerdown', e => { if (e.button || e.target.closest('button')) return; d = { x: e.clientX - w.x, y: e.clientY - w.y }; head.setPointerCapture(e.pointerId); });
       head.addEventListener('pointermove', e => { if (d) { w.x = e.clientX - d.x; w.y = e.clientY - d.y; keep(w); } }); head.addEventListener('pointerup', () => { d = null; }); head.addEventListener('pointercancel', () => { d = null; });
     }
     w.el.hidden = false; keep(w); raise(k);
+    if (k === 'shop') shop.update();
   }
   function raise(k) { const w = wins[k]; if (w && !w.el.classList.contains('front')) { w.el.style.zIndex = ++top; mark(); } }
 
-  for (const k of ['note', 'album', 'help']) {
+  for (const k of ['note', 'album', 'shop', 'help']) {
     const a = APPS[k], b = make('button', {}, icon(k), make('span', { textContent: a.name }));
     b.onclick = e => {                        // 鼠标双击打开；触屏和键盘一下就开
       for (const o of $('icons').children) o.classList.toggle('on', o === b);
@@ -189,6 +224,7 @@
     now = s; const row = (n, v, c, t) => { const u = make('u'), i = make('i'); i.style.cssText = `width:${v}%;background:${c}`; u.append(i); return make('div', {}, n, u, make('span', { textContent: t })); };
     stats.replaceChildren(make('strong', {}, '基米'), row('肚子', s.full, 'var(--fish)', say(s.full, ['饿了', '还行', '饱饱的'])), row('心情', s.mood, 'var(--nose)', say(s.mood, ['不高兴', '还行', '开心'])), row('亲密', s.levelPart, 'var(--gold)', ''));
     stats.firstChild.append(make('span', { textContent: s.levelName })); stats.lastChild.lastChild.remove(); stats.lastChild.querySelector('u').style.gridColumn = '2 / 4';
+    shop?.update();
   });
   // 基米只会喵；要告诉你的数字用小图标飘在它头上：pop([图标, '+3'], [图标, '×5'], 毫秒)
   const CRY = { happy: ['喵！', '喵～', '喵喵！'], ask: ['喵？', '喵呜？', '喵～？'], sad: ['喵呜……', '呜喵……', '喵……'], mad: ['哈！', '喵嗷！'], love: ['咕噜咕噜', '喵～', '咕噜……'], call: ['喵！喵！', '喵喵喵！'], sleepy: ['喵……', '呼……'], no: ['喵。', '喵……'] };
@@ -203,32 +239,62 @@
       const top = s.y - s.up - 24 - p.offsetHeight, x = Math.min(innerWidth - p.offsetWidth - 6, Math.max(6, s.x + 121 * s.scale - p.offsetWidth / 2)); p.style.transform = `translate(${Math.round(x)}px, ${Math.round(top > 4 ? top : s.y + 236 * s.scale)}px)`; requestAnimationFrame(follow);
     })();
   }
-  const feed = x => {
-    if (now.full > 95) { if (jimi.emote('sideeye', 2000)) cry('no'); }
-    else if (now.fish < 1) { if (jimi.emote('pity', 2400)) { cry('sad'); pop([fishIcon(), '0']); }; }
-    else if (jimi.do('feed', x)) care.spend();
-  };
-  function buy(f) {                           // 花小鱼干买来，马上喂
-    if (now.fish < f.price) { if (jimi.emote('pity', 2400)) { cry('sad'); pop([fishIcon(), `${now.fish}/${f.price}`]); }; }
-    else if (now.full > 95 && !f.treat) { if (jimi.emote('sideeye', 2000)) cry('no'); }
-    else if (jimi.do('feed', undefined, f)) care.spend(f.price);
+  function shopState() {
+    const s = jimi.state;
+    const busy = s.food ? '进食中' : s.play || hunt.on ? '玩耍中' :
+      s.act === 'held' || s.act === 'fall' ? '先放下' : '';
+    return { ...now, busy, out: !!s.gone || isOut(), focus: focusing() };
   }
-  function swap() {                           // 摸猫掉的毛团换小鱼干
-    if (care.swap()) { if (jimi.emote('star', 1600)) { cry('happy'); pop([fishIcon(), '+1']); }; }
-    else if (jimi.emote('happy', 1800)) { cry('ask'); pop([JIMI_FUR(), `${now.fur}/${care.FUR.swap}`]); }
+  function openShop(page) { show('shop'); shop.open(page); }
+  function tuckShop() { if (wins.shop) { wins.shop.el.hidden = true; mark(); } }
+  function feed(x, f) {
+    const price = f?.price ?? 1;
+    if (now.full > 95 && !f?.treat) { if (jimi.emote('sideeye', 2000)) cry('no'); return false; }
+    if (now.fish < price) {
+      if (jimi.emote('pity', 2400)) { cry('sad'); pop([fishIcon(), `${now.fish}/${price}`]); }
+      openShop('earn'); return false;
+    }
+    if (now.order || !jimi.do('feed', x, f)) return false;
+    return care.order(price);
   }
-  // 家当：买了摆在脚下这条线上；帽子戴在头上
-  const GOODS = [['bed', '猫窝', 20], ['box', '纸箱', 12], ['ball', '毛线球', 8], ['hat', '圣诞帽', 6]], KEEP = JIMI_THINGS.keep;
+  function serveFood(f) {
+    if (!feed(undefined, f.key === 'fish' ? undefined : f)) return '稍后再试';
+    if (innerWidth < 640 || innerHeight < APPS.shop.h + BAR + 140) tuckShop();
+    return `−${f.price} 条`;
+  }
+  function shopAction(key) {
+    if (key === 'fur') {
+      if (!care.swap()) return '毛团不足';
+      if (jimi.emote('star', 1600)) { cry('happy'); pop([fishIcon(), '+1']); }
+      return '+1 条';
+    }
+    const s = shopState();
+    if (s.busy || s.out || s.focus) return '稍后再试';
+    if (key === 'pat') {
+      jimi.do('pat');
+      const n = now.fish - s.fish;
+      if (n) return `+${n} 条`;
+      if (s.fur < now.fur) return '毛团 +1';
+      return s.bond < now.bond ? '' : '歇一歇';
+    }
+    if (key === 'tease' && !jimi.do('tease')) return '稍后再试';
+    if (key === 'hunt' && !startHunt()) return '稍后再试';
+    if (key === 'trip') { goOut(); if (!isOut()) return '先喂食'; }
+    if (key === 'focus') startFocus();
+    tuckShop();
+  }
+  // 家当：买了摆在脚下这条线上
+  const GOODS = [['bed', '猫窝', 20], ['box', '纸箱', 12], ['ball', '毛线球', 8]], KEEP = JIMI_THINGS.keep;
   let put = { on: {}, at: {}, sound: false }; try { const o = JSON.parse(store.get('jimi-home')); if (o?.on && o.at) put = o; } catch {}
   const savePut = () => store.set('jimi-home', JSON.stringify(put));
-  function wear(k, on) { put.on[k] = on; savePut(); if (k !== 'hat') on ? home.show(k, put.at[k]) : home.hide(k); }
+  function placeThing(k, on) { put.on[k] = on; savePut(); on ? home.show(k, put.at[k]) : home.hide(k); }
   function thing([k, , price]) {
-    if (now.own[k]) return wear(k, !put.on[k]);
+    if (now.own[k]) return placeThing(k, !put.on[k]);
     if (!care.get(k, price)) { if (jimi.emote('pity', 2400)) { cry('sad'); pop([fishIcon(), `${now.fish}/${price}`]); } return; }
-    wear(k, true); if (k === 'hat') jimi.emote('smug', 2000); else home.use(k, true); cry('happy');
+    placeThing(k, true); home.use(k, true); cry('happy');
   }
   function goodsMenu() {
-    const pic = k => { const c = k === 'hat' ? make('img', { src: S.hat.src, alt: '' }) : make('canvas'); if (k === 'hat') { c.style.height = '28px'; return c; }
+    const pic = k => { const c = make('canvas');
       const a = JIMI_THINGS[k].back(), b = JIMI_THINGS[k].front?.(); c.width = a.width; c.height = a.height; const g = c.getContext('2d'); g.drawImage(a, 0, 0); if (b) g.drawImage(b, 0, 0); c.style.cssText = `zoom:1;image-rendering:auto;width:${k === 'ball' ? 26 : 46}px`; return c; };
     const grid = make('div', { className: 'keeps' }, ...KEEP.map(t => { const has = now.keep.includes(t.key), c = t.pic(); if (!has) c.className += ' none'; return make('span', { title: has ? t.name : '还没找到' }, c); }));
     return [...GOODS.map(g => ({ name: g[1], icon: pic(g[0]), ...(now.own[g[0]] ? { check: !!put.on[g[0]] } : { note: `${g[2]} 条鱼`, dim: now.fish < g[2] }), run: () => thing(g) })), '-',
@@ -236,13 +302,18 @@
   }
 
   // 陪你专注：它在旁边睡，到点叫你
-  const FOCUS = 25; let focus = +store.get('jimi-focus') || 0, wasStay = false; const focusing = () => focus > Date.now();
+  const FOCUS = 25; let focus = +store.get('jimi-focus') || 0; const focusing = () => focus > Date.now();
+  function restForFocus() {                    // 开始和刷新后都要入睡，沿用原来的截止时间
+    home.stop();
+    jimi.stay = true;
+    if (!home.use('bed', true, focusing)) jimi.do('doze');
+  }
   function startFocus() {
-    if (jimi.state.gone) return; focus = Date.now() + FOCUS * 60000; store.set('jimi-focus', focus); wasStay = stay; cry('love');
-    if (put.on.bed && home.use('bed', true)) return void (jimi.stay = true); jimi.do('doze'); jimi.stay = true;
+    if (jimi.state.gone) return; focus = Date.now() + FOCUS * 60000; store.set('jimi-focus', focus); cry('love');
+    restForFocus();
   }
   function endFocus(done) {
-    focus = 0; store.set('jimi-focus', ''); jimi.stay = stay = wasStay; jimi.wake(); if (!done) return cry('ask');
+    focus = 0; store.set('jimi-focus', ''); jimi.stay = stay; jimi.wake(); if (!done) return cry('ask');
     const n = care.focusDone(); setTimeout(() => { jimi.steps([['excited', 1500], ['happy', 1500]]); cry('call', 8000); pop([null, `${FOCUS}:00`], n && [fishIcon(), `+${n}`], 12000); sound.meow(); }, 1700);
   }
 
@@ -277,27 +348,37 @@
     jimi.emote(n ? 'star' : 'speechless', 2600); cry(n ? 'happy' : 'sad'); pop([hunt.pic(), `×${n}`], r.record && [JIMI_THINGS.keep.at(-1).pic(), ''], r.fish && [fishIcon(), `+${r.fish}`], 6000);
   } });
   function check() {                          // 每秒看一眼：该回来了吗，该送鱼了吗
+    if (wins.shop && !wins.shop.el.hidden) shop.update();
     if (care.tripLeft() === 0) { if (jimi.state.gone === 'away') comeBack(); return; }
-    if (isOut() || jimi.state.gone || hunt.on) return; if (focus) { if (!focusing()) endFocus(true); return; }
+    if (isOut() || jimi.state.gone || hunt.on) return;
+    if (focus) {
+      if (!focusing()) endFocus(true);
+      else if (isIdle()) restForFocus();       // 吃完、玩完后继续睡
+      return;
+    }
     const g = care.gift(); if (g) { cry('happy'); pop([fishIcon(), `+${g.n}`], 5000); }
   }
   const act = (name, k) => ({ name, run: () => jimi.do(k) });
+  function startHunt() {
+    home.stop(); if (!hunt.start()) return false; cry('call'); return true;
+  }
   function petMenu() {
     if (hunt.on) return;
     if (isOut()) return openMenu([make('div', { className: 'stats' }, make('strong', {}, '基米出门抓老鼠了'), `大约 ${minutes()} 分钟后回来`), '-',
       { name: '叫它回来', note: '没有收获', run: () => { care.recall(); trayState(); jimi.back([['speechless', 1500]]); } }], m => at(m, innerWidth, innerHeight));
     jimi.hold = true;
     openMenu([stats, '-',
-      { name: '吃的', sub: () => [{ name: '小鱼干', icon: fishIcon(), note: `有 ${now.fish} 条`, run: () => feed() }, { name: '毛团换鱼', icon: JIMI_FUR(), note: `${now.fur}/${care.FUR.swap} 团`, dim: now.fur < care.FUR.swap, run: swap }, '-', ...JIMI_FOODS.map(f => ({ name: f.name, icon: f.icon(), note: `${f.price} 条鱼`, dim: now.fish < f.price, run: () => buy(f) }))] },
+      { name: '喂小鱼干', icon: fishIcon(), note: `剩 ${now.fish} 条`, run: () => feed() },
+      { name: '基米小铺', icon: icon('shop'), note: '吃的 · 赚鱼', run: () => openShop('food') },
       { name: '动作', sub: () => [
         { name: '摸摸头', keep: true, run: () => jimi.do('pat') }, '-',
         act('跳一下', 'hop'), act('散步', 'walk'), act('跑一跑', 'run'), act('看蝴蝶', 'butterfly'), { name: '打瞌睡', run: () => { if (!home.use('bed', true)) jimi.do('doze'); } }, act('炸毛', 'arch'), '-',
         { name: focusing() ? '结束专注' : '陪我专注', note: focusing() ? `剩 ${Math.ceil((focus - Date.now()) / 60000)} 分钟` : `${FOCUS} 分钟`, run: () => focusing() ? endFocus(false) : startFocus() },
         { name: '出声', check: put.sound, run: () => { put.sound = sound.on = !put.sound; savePut(); if (put.sound) { jimi.emote('meow', 700); setTimeout(() => sound.meow(), 60); } } },
-        { name: '待着别动', check: stay, run: () => { jimi.stay = stay = !stay; } }] },
+        { name: '待着别动', check: stay, run: () => { stay = !stay; jimi.stay = stay || focusing(); } }] },
       { name: '表情', wide: true, sub: () => [faceGrid()] },
       { name: '东西', sub: goodsMenu },
-      { name: '游戏', sub: () => [{ name: '抓老鼠', note: '10 秒', run: () => { home.stop(); if (hunt.start()) cry('call'); } }, { name: '逗蝴蝶', note: '20 秒', run: () => jimi.do('tease') }, { name: '出门抓老鼠', note: `还能去 ${care.tripsLeft()} 次`, run: goOut }] },
+      { name: '游戏', sub: () => [{ name: '抓老鼠', note: '10 秒', run: startHunt }, { name: '逗蝴蝶', note: '20 秒', run: () => jimi.do('tease') }, { name: '池塘捞鱼', note: `剩 ${care.remaining().pond} 次`, run: () => openShop('earn') }, { name: '出门抓老鼠', note: `还能去 ${care.tripsLeft()} 次`, run: goOut }] },
     ], m => {                                 // 开在猫旁边，别挡住它；屏幕窄就开在头顶上
       const r = jimi.el.getBoundingClientRect(), gap = 6;
       if (innerWidth < 640) return at(m, r.left + r.width / 2 - m.offsetWidth / 2, r.top - m.offsetHeight + gap < 8 ? r.bottom : Math.min(r.top, innerHeight - BAR - r.height) - m.offsetHeight + gap);
@@ -311,14 +392,28 @@
     if (e === 'put') { home.dropped(); return store.set('jimi-spot', JSON.stringify(jimi.spot)); }
     if (e === 'face') { if (food === 'meow') sound.meow(); return; }
     if (e === 'pat') sound.purr();
-     const fur = now.fur, r = care.on(e, food); if (e === 'angry') cry('mad'); else if (now.fur > fur) { cry('love'); pop([JIMI_FUR(), '+1']); } else if (e === 'pat' && !r && Math.random() < .25) cry('love'); return r; }, whim: x => focusing() ? undefined : care.whim(x), napAfter: () => focusing() ? 3 : care.napAfter(), napFor: () => focusing() ? focus - Date.now() : 0, idea: () => !focusing() && (home.idea() || clingy()), bed: () => home.bed(), hat: () => !!put.on.hat, onMenu: petMenu });
+    const fur = now.fur, fish = now.fish, r = care.on(e, food);
+    if (e === 'angry') cry('mad');
+    else if (now.fur > fur || now.fish > fish) {
+      cry('love');
+      pop(now.fur > fur && [JIMI_FUR(), '+1'], now.fish > fish && [fishIcon(), `+${now.fish - fish}`]);
+    } else if (e === 'pat' && !r && Math.random() < .25) cry('love');
+    return r;
+  }, whim: x => focusing() ? undefined : care.whim(x), napAfter: care.napAfter,
+    napFor: () => Math.max(0, focus - Date.now()), idea: () => !focusing() && (home.idea() || clingy()),
+    bed: () => home.bed(), onMenu: petMenu });
   const sound = createSound(); sound.on = put.sound;
   const home = window.jimiHome = createHome({ ground: BAR, pet: jimi, onMove(k, at) { put.at[k] = at; savePut(); }, onUse(k) { if (k === 'caught') cry('happy'); } });
-  const day = new Date(), xmas = day.getMonth() === 11 && day.getDate() >= 20 || day.getMonth() === 0 && day.getDate() <= 3;
-  if (xmas && !now.own.hat) { care.get('hat'); put.on.hat = true; savePut(); setTimeout(() => { const i = make('img', { src: S.hat.src, alt: '' }); i.style.height = '28px'; cry('happy'); pop([i, '+1'], 6000); }, 3500); }
-  for (const [k] of GOODS) if (k !== 'hat' && now.own[k] && put.on[k]) home.show(k, put.at[k]);
-  if (focusing()) jimi.stay = true;
-  if (isOut()) jimi.away(); else setTimeout(() => { if (!root) jimi.steps(care.greet()); }, 700);
+  for (const [k] of GOODS) if (now.own[k] && put.on[k]) home.show(k, put.at[k]);
+  function isIdle() {
+    const s = jimi.state;
+    return !root && s.act === 'idle' && !s.food && !s.play;
+  }
+  if (isOut()) jimi.away();
+  else if (focusing()) restForFocus();
+  else setTimeout(() => {                    // 已经开始跑、吃或玩时，打招呼不打断动作
+    if (!focus && isIdle()) jimi.steps(care.greet());
+  }, 700);
   trayState(); setTimeout(() => { check(); setInterval(check, 1000); }, 1500);
   $('tray').append(icon('cat')); $('tray').onclick = () => root ? closeMenu() : petMenu();
 

@@ -1,8 +1,8 @@
-"""小跑：对角的两条腿一起迈，身体很稳。
+"""小跑：对角的两条腿一起迈，落脚时屈膝，换脚时抬身。
 
-每一帧都至少有两只脚踩在地上。踩地的爪子放平、整个不变形，身体从它上面过去；抬起来的腿才转。
+踩地的爪子放平，身体从它上面过去。离地后先向后摆，再提起、前送、放平。
 
-身体、头和尾巴都是站姿原图，脸一格不改，没有表情；四条腿从原图上拆下来，绕胯和肩膀转。
+身体、头和尾巴都是站姿原图，脸一格不改，没有表情。四条腿从原图上拆下来。
 屁股比站姿往后鼓一点，正好盖住尾巴根，尾巴只有上半截摆。
 
 tools/pack.py 会调用 frames()。单独运行 python3 tools/run.py 会在 gif/ 里生成预览。
@@ -11,21 +11,20 @@ import math
 from collections import deque
 import numpy as np
 import anim
-from anim import F, LEG, clamp, sin, cos, pi, tau
+from anim import F, LEG, clamp, sin, cos, tau
 
-N, MS, STEP = 8, 48, 7                               # 帧数、每帧毫秒、每帧前进几格
-DOWN = .5                                            # 一只脚踩地占一圈的比例
+N, MS, STEP = 12, 34, 5                              # 帧数、每帧毫秒、每帧前进几格
 GROUND, PAW = 196, 13                                # 四只脚踩同一条线；脚踝以下这么高的一段是爪子
-LEGS = dict(HL=(0, 57), HR=(.5, 99), FL=(.54, 136), FR=(.04, 179))   # 近后、远后、近前、远前：什么时候落地、胯或肩膀在哪一列
-LOW = 5                                              # 跑起来身子压低几格，脚还踩在原来的线上
+LEGS = dict(HL=(0, 57), HR=(6, 99), FL=(6, 136), FR=(0, 179))  # 落地帧、胯或肩膀在哪一列
+LOW = 4                                              # 跑起来身子压低几格，脚还踩在原来的线上
 BIG = dict(H=1.15, F=1)                              # 后腿稍微放大，配得上屁股
 PAD = (110, 40, 40, 14)                              # 画布四周留的空：左上右下
 
 
-def setup():
+def setup(pad=PAD):
     """拆零件：身体（带头）、尾巴、四条腿。"""
     global X, Y, SRC, TORSO, TAIL, NEAR, FAR, PARTS, BLACK
-    l, t, r, b = PAD; F.HEAD = SRC = np.pad(anim.STAND, ((t, b), (l, r), (0, 0))); F.HH, F.WW = SRC.shape[:2]; F.OX, F.OY = 1 - l, 5 - t
+    l, t, r, b = pad; F.HEAD = SRC = np.pad(anim.STAND, ((t, b), (l, r), (0, 0))); F.HH, F.WW = SRC.shape[:2]; F.OX, F.OY = 1 - l, 5 - t
     F.YY, F.XX = np.mgrid[F.OY:F.OY + F.HH, F.OX:F.OX + F.WW]; X, Y = F.XX, F.YY; BLACK = (*F.C['K'], 255)
     a = SRC[..., 3] > 0; dark = a & isdark(SRC); tail, body = flood((40, 60), a & ~dark), flood((80, 130), a & ~dark); assert not (tail & body).any()
     line = dark & (X < 84) & (Y < 140)               # 尾巴这一片的描边
@@ -81,7 +80,12 @@ class Part:
     def draw(self, at, deg=0, k=1., wide=1.):
         """转 deg 度（正数＝脚往后），沿着腿伸缩 k 倍、横着放大 wide 倍，转轴放在 at。deg 可以是整张场。"""
         a = np.radians(deg); u, v = X - at[0], Y - at[1]
-        i = np.floor(((-u * np.sin(a) + v * np.cos(a)) / k + self.y + .5) * 8).astype(int); j = np.floor(((u * np.cos(a) + v * np.sin(a)) / wide + self.x + .5) * 8).astype(int)
+        return self.sample((u * np.cos(a) + v * np.sin(a)) / wide, (-u * np.sin(a) + v * np.cos(a)) / k)
+
+    def sample(self, u, v):
+        """按零件局部坐标取色，原点为转轴。"""
+        i = np.floor((v + self.y + .5) * 8).astype(int)
+        j = np.floor((u + self.x + .5) * 8).astype(int)
         ok = (i >= 0) & (i < self.c.shape[0]) & (j >= 0) & (j < self.c.shape[1]); c = np.full(X.shape, -1); c[ok] = self.c[i[ok], j[ok]]; return paint(c)
 
 
@@ -97,34 +101,71 @@ def put(body, g, front):
             if junk.sum() == before: break
     return body
 
-def step(part, x, y, foot, wide):
-    """踩地的腿：爪子原样平放在地上，离胯 foot 格远；脚踝以上斜着连到胯，长短随身体起伏。"""
-    H, L = GROUND - y, part.length; u, v = X - x, Y - y; d = GROUND - Y; paw = d < PAW
-    sv = np.where(paw, L - d, v / (H - PAW) * (L - PAW)); su = (u - foot * np.clip(v / (H - PAW), -.4, 1)) / wide
-    i, j = np.floor((sv + part.y + .5) * 8).astype(int), np.floor((su + part.x + .5) * 8).astype(int); ok = (i >= 0) & (i < part.c.shape[0]) & (j >= 0) & (j < part.c.shape[1]) & (Y <= GROUND)
-    c = np.full(X.shape, -1); c[ok] = part.c[i[ok], j[ok]]; return paint(c)
+def assemble(body, limb):
+    """远侧腿、躯干、近侧腿依次叠放。交叠的爪子要分得开，腿和身子之间不画黑线。"""
+    a = body[..., 3] > 0
+    body[a & isdark(body) & (Y > 148) & grow8(~a, 2)] = 0
+    a = body[..., 3] > 0
+    out = np.zeros_like(body)
+    for name in ('HR', 'FR'):
+        leg = limb(name)
+        m = leg[..., 3] > 0
+        out[F.Face.grow(m, 2) & ~m & (out[..., 3] > 0)] = BLACK
+        out[m] = leg[m]
+    far = (out[..., 3] > 0) & ~a
+    out[a] = body[a]
+    for name in ('HL', 'FL'):
+        leg = limb(name)
+        m = leg[..., 3] > 0
+        out[F.Face.grow(m, 2) & ~m & far] = BLACK
+        out[m] = leg[m]
+        far &= ~m
+    return out
 
-def limb(name, p, up):
-    start, x = LEGS[name]; k = name[0]; part = PARTS[name]; q = (p - start + 1e-9) % 1; reach = STEP * DOWN * N / 2; y = part.pivot[1] + up[k]
-    if q < DOWN: return step(part, x, y, reach * (1 - 2 * q / DOWN), BIG[k])
-    e = math.degrees(math.atan2(reach, GROUND - y)); t = (q - DOWN) / (1 - DOWN); at = (0, .25, .55, .85, 1)       # 离地：脚跟先抬，收起来，往前伸，再放下
-    deg = float(np.interp(t, at, (e, e + 14, 4, -e - 8, -e))); k2 = float(np.interp(t, at, (1.02, .92, .8, .9, 1))) * (1 + (LEG - LOW) / part.length)
-    for _ in range(4):                               # 抬着的脚离地至少 3 格：不够就把腿再收短一点，肩膀和胯不动
-        o = part.draw((x, y), deg, k2, BIG[k]); low = np.nonzero((o[..., 3] > 0).any(1))[0].max() + F.OY
-        if low <= GROUND - 3: break
-        k2 *= (GROUND - 3.5 - y) / (low - y)
-    return o
 
-def pose(p):
-    bob = round(1.5 * cos((p - .06) * tau * 2)); up = dict(H=bob - LEG + LOW, F=bob - LEG + LOW)      # 每迈一步，身子轻轻起伏一下
-    g = anim.Cat().pull(0, up['H'], TORSO); a = g[..., 3] > 0; g[a & isdark(g) & (Y > 150) & grow8(~a, 2)] = 0; a = g[..., 3] > 0   # 身体底边先不描，等腿都摆好再统一描
-    out = np.zeros_like(SRC)
-    for name in ('HR', 'FR'): o = limb(name, p, up); m = o[..., 3] > 0; out[F.Face.grow(m, 2) & ~m & (out[..., 3] > 0)] = BLACK; out[m] = o[m]
-    far = (out[..., 3] > 0) & ~a; out[a] = g[a]
-    for name in ('HL', 'FL'): o = limb(name, p, up); m = o[..., 3] > 0; out[F.Face.grow(m, 2) & ~m & far] = BLACK; out[m] = o[m]; far &= ~m
-    a = out[..., 3] > 0; out[F.Face.grow(a & ~isdark(out), 2) & ~a & (Y > 126)] = BLACK
-    root = 118 + up['H']; sway = (-5 + 6 * sin(p * tau - 1.4)) * np.clip((14 + root - Y) / 100, 0, 1) ** 1.3        # 尾巴根不动，越往上摆得越多
-    f = anim.Cat(); f.g = put(out, TAIL.draw((54, root), sway), False); return f
+# 离地后的六帧（相对肩胯的水平位置、离地高度、脚尖朝下的角度）。
+SWING = [(-17, 3, 6), (-17, 8, 14), (-9, 13, 16), (3, 15, 6), (14, 11, -10), (17, 5, -8)]
+
+
+def footfall(name, i):
+    start, x = LEGS[name]
+    q = (i - start) % N
+    if q < N // 2:
+        # 桌面每帧往前走 STEP，支撑脚在图里等量后移。
+        return x + 13 - STEP * q, 0, 0
+    dx, lift, angle = SWING[q - N // 2]
+    return x + dx, lift, angle
+
+
+def limb(name, i, up):
+    """脚踝以上随肩胯屈伸，爪子绕踝关节转。起落都用同一套坐标，避免换脚时跳动。"""
+    part, kind = PARTS[name], name[0]
+    hip, top = LEGS[name][1], part.pivot[1] + up[kind]
+    foot, lift, angle = footfall(name, i)
+    ankle = GROUND - lift - PAW
+    s, c = sin(math.radians(angle)), cos(math.radians(angle))
+    u, v = X - foot, Y - ankle
+    along = v * c - u * s
+    t = 1 + along / ((ankle - top) * c - (foot - hip) * s)
+    sv = part.length - PAW + np.where(along >= 0, along, (t - 1) * (part.length - PAW))
+    su = np.where(along >= 0, u * c + v * s, (X - hip - (foot - hip) * t) / c) / BIG[kind]
+    return part.sample(su, sv)
+
+
+def pose(i):
+    phase = i / N * tau
+    up = dict(H=LOW - LEG - round(3 * cos(2 * phase + .45)),
+              F=LOW - LEG - round(2.5 * cos(2 * phase - .25)))
+    f = anim.Cat()
+    body = f.pull(0, up['H'] + clamp((X - 54) / 54) * (up['F'] - up['H']), TORSO)
+    out = assemble(body, lambda name: limb(name, i, up))
+    a = out[..., 3] > 0
+    out[F.Face.grow(a & ~isdark(out), 2) & ~a & (Y > 126)] = BLACK
+    root = 118 + up['H']
+    tip = clamp((14 + root - Y) / 100)
+    sway = (-8 + 4 * np.sin(phase - 1.3 * tip)) * tip ** 1.3
+    f.g = put(out, TAIL.draw((54, root), sway), False)
+    return f
 
 def crumbs(g, most=4):
     """腿附近剩下的零星黑点，换成旁边的毛色。脸在上面，不会碰到。"""
@@ -140,13 +181,24 @@ def crumbs(g, most=4):
         if len(blob) > most or not all(inner[q] for q in blob): continue
         for b, a in blob: g[b, a] = next(g[q] for r in range(1, 9) for q in ((b, a - r), (b, a + r), (b - r, a), (b + r, a)) if q not in blob)
 
-def frames():
-    """返回 (每帧像素, 相对普通一格的偏移)，四周的空白已裁掉。"""
-    setup(); out = []
-    for i in range(N): f = pose(i / N); anim.seal(f.g); anim.pinholes(f.g); f.tidy(); crumbs(f.g, 9); out.append(f.g)
+def crop(out):
+    """所有帧共用一个裁剪框，保留相对于站姿的偏移。"""
     a = np.any([g[..., 3] > 0 for g in out], axis=0); ys, xs = np.nonzero(a); y0, y1, x0, x1 = ys.min() - 1, ys.max() + 2, xs.min() - 1, xs.max() + 2
     assert y0 >= 0 and x0 >= 0 and y1 <= a.shape[0] and x1 <= a.shape[1]
     return [g[y0:y1, x0:x1] for g in out], (int(x0 + F.OX + 11), int(y0 + F.OY + 21 + LEG))
+
+
+def frames():
+    setup()
+    out = []
+    for i in range(N):
+        f = pose(i)
+        anim.seal(f.g)
+        anim.pinholes(f.g)
+        f.tidy()
+        crumbs(f.g, 9)
+        out.append(f.g)
+    return crop(out)
 
 
 if __name__ == '__main__':

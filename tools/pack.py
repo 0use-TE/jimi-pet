@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """打包桌宠用的图：每个动作一张 PNG（一行 8 帧），36 个表情一张，外加清单 pet/sprites.js。
 
-用法：python3 tools/pack.py        需要 numpy 和 pillow
+用法：python tools/pack.py          打包全部动作，需要 numpy 和 pillow
+      python tools/pack.py --runs   重画并打包两种跑法，另需 scipy
 """
+import argparse
 import json
 import math
 import numpy as np
 from PIL import Image
 import anim
-import hat
+import pounce
 import run
 from anim import EL, ER, REPO, tau
 
 COLS = 8
+MANIFEST = REPO / 'pet/sprites.js'
+PREFIX = '// tools/pack.py 生成，不要手改\nwindow.JIMI_SPRITES = '
 anim.LIFT = 0
 
 
@@ -87,24 +91,50 @@ def save(S, key):
 
 
 def job(key):
-    if key == 'run': g, at = run.frames(); fr = [(f, run.MS) for f in g]
-    elif key == 'pounce': g = np.split(np.array(Image.open(REPO / 'art/pounce.png').convert('RGBA')), 12, 1); at = (-18, 43); fr = [(f, 38) for f in g]      # tools/pounce.py 画的
+    at = (0, 0)
+    if key == 'run':
+        g, at = run.frames()
+        fr = [(f, run.MS) for f in g]
+    elif key == 'pounce':
+        g = np.split(np.array(Image.open(REPO / 'art/pounce.png').convert('RGBA')), pounce.N, 1)
+        at = pounce.AT
+        fr = [(f, pounce.MS) for f in g]
     elif key == 'held': g = np.split(np.array(Image.open(REPO / 'art/held.png').convert('RGBA')), 10, 1); at = (-36, 42); fr = [(f, 60) for f in g]      # tools/held.py 画的
     else: fr = frames(key)
     h, w = fr[0][0].shape[:2]; rows = -(-len(fr) // COLS); S = np.zeros((rows * h, COLS * w, 4), 'uint8')
     for i, (g, _) in enumerate(fr): S[i // COLS * h:(i // COLS + 1) * h, i % COLS * w:(i % COLS + 1) * w] = g
     save(S, key)
-    big = dict(w=w, h=h, x=at[0], y=at[1], **({} if key == 'held' else dict(step=run.STEP if key == 'run' else 10))) if key in ('run', 'pounce', 'held') else {}      # 奔跑的图比普通一格大
-    at = at if big else (0, 0); found = [hat.find(g, *at) for g, _ in fr]; HATS = [p for p, _ in found]; miss = [i for i, p in enumerate(HATS) if not p]; print(key, '头', len(fr) - len(miss), '/', len(fr), '最差', min((v for p, v in found if p), default=0), miss[:3], miss[-1:])
-    return HATS, key, dict(src=f'sprites/{key}.png', n=len(fr), ms=fr[0][1], **big), (w, h)
+    big = dict(w=w, h=h, x=at[0], y=at[1]) if key in ('run', 'pounce', 'held') else {}
+    if key in ('run', 'pounce'):
+        big['step'] = run.STEP if key == 'run' else pounce.STEP
+    return key, dict(src=f'sprites/{key}.png', n=len(fr), ms=fr[0][1], **big), (w, h)
+
+
+def pack_all():
+    import multiprocessing as mp
+    (REPO / 'pet/sprites').mkdir(parents=True, exist_ok=True)
+    with mp.Pool(min(6, mp.cpu_count())) as p:
+        R = p.map(job, ['idle', 'walk', 'run', 'pounce', 'hop', 'butterfly', 'doze', 'arch', 'calm', 'held'], 1)
+    w, h = R[0][2]; data = dict(w=w, h=h, cols=COLS, anims={k: a for k, a, _ in R})
+    data['anims']['walk']['step'] = 2                 # 每帧前进几格
+    data['faces'], data['fish'], data['toy'] = faces()
+    return data
+
+
+def pack_runs():
+    """只更新两种跑法，保留其他动作。"""
+    data = json.loads(MANIFEST.read_text(encoding='utf-8').removeprefix(PREFIX).rstrip().removesuffix(';'))
+    if data['cols'] != COLS:
+        raise ValueError('精灵图列数已变化，请先完整打包')
+    pounce.build()
+    for key in ('run', 'pounce'):
+        _, data['anims'][key], _ = job(key)
+    return data
 
 
 if __name__ == '__main__':
-    import multiprocessing as mp
-    (REPO / 'pet/sprites').mkdir(parents=True, exist_ok=True)
-    with mp.get_context('fork').Pool(6) as p: R = p.map(job, ['idle', 'walk', 'run', 'pounce', 'hop', 'butterfly', 'doze', 'arch', 'calm', 'held'], 1)
-    w, h = R[0][3]; data = dict(w=w, h=h, cols=COLS, anims={k: a for _, k, a, _ in R}); g = hat.draw(); save(g, 'hat'); data['hat'] = dict(src='sprites/hat.png', w=hat.BOX[2], h=hat.BOX[3], x=hat.BOX[0], y=hat.BOX[1], at={k: p for p, k, _, _ in R})
-    data['anims']['walk']['step'] = 2                 # 每帧前进几格
-    data['faces'], data['fish'], data['toy'] = faces()
-    (REPO / 'pet/sprites.js').write_text('// tools/pack.py 生成，不要手改\nwindow.JIMI_SPRITES = ' + json.dumps(data, ensure_ascii=False) + ';\n')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--runs', action='store_true', help='只重画和打包小跑、扑跑')
+    data = pack_runs() if parser.parse_args().runs else pack_all()
+    MANIFEST.write_text(PREFIX + json.dumps(data, ensure_ascii=False) + ';\n', encoding='utf-8', newline='\n')
     print(len(data['anims']), '个动作', len(data['faces']['list']), '个表情')

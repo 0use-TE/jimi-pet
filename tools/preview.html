@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基米的跑步预览</title>
+<style>
+:root { --ink: #201b24; --cream: #f6e5cb; --paper: #fff8eb; --blue: #365c75; --red: #a4463d; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--cream); font: 16px/1.5 "Microsoft YaHei", "PingFang SC", sans-serif; }
+main { width: min(100% - 36px, 990px); margin: 0 auto; padding: clamp(24px, 8vh, 80px) 0; }
+header, nav, h2, footer, .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+header, h2, footer { justify-content: space-between; }
+h1 { font-size: clamp(23px, 4vw, 32px); margin: 0; }
+h1::before { content: ""; display: inline-block; width: 27px; height: 21px; margin-right: 12px; background: var(--red); clip-path: polygon(0 0, 22% 0, 22% 16%, 35% 16%, 35% 32%, 65% 32%, 65% 16%, 78% 16%, 78% 0, 100% 0, 100% 80%, 83% 80%, 83% 100%, 17% 100%, 17% 80%, 0 80%); }
+button { color: inherit; font: inherit; font-weight: 700; background: var(--paper); padding: 6px 14px; border: 2px solid var(--ink); cursor: pointer; }
+button:hover { box-shadow: inset 0 -3px #c59163; }
+button[aria-pressed=true] { color: white; background: var(--blue); }
+button:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+[hidden] { display: none; }
+#pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 20px 0 24px; }
+article { border: 3px solid var(--ink); background: var(--paper); box-shadow: 4px 4px var(--ink); }
+h2 { margin: 0; padding: 10px 14px; border-bottom: 3px solid var(--ink); font-size: 19px; }
+small, output { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+canvas { display: block; width: 100%; image-rendering: pixelated; }
+footer { padding: 10px 14px; border-top: 3px solid var(--ink); gap: 12px; }
+output { width: 4.5em; text-align: end; }
+progress { flex: 1; min-width: 0; height: 8px; border: 0; background: var(--cream); accent-color: var(--red); }
+progress::-webkit-progress-bar { background: var(--cream); }
+progress::-webkit-progress-value { background: var(--red); }
+.controls { justify-content: center; }
+#play { background: var(--red); color: white; min-width: 6em; }
+p { text-align: center; font-size: 14px; line-height: 1.8; margin: 18px 0 0; color: #59463e; }
+@media (max-width: 640px) {
+  main { width: min(100% - 28px, 440px); padding: 14px 0; }
+  #pair { grid-template-columns: 1fr; gap: 12px; margin: 12px 0 18px; }
+  h2, footer { padding: 4px 10px; font-size: 16px; }
+  h1::before { display: none; }
+  button { padding: 5px 9px; font-size: 14px; }
+  small, output { font-size: 12px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>基米的跑步预览</h1>
+    <nav id="choose" aria-label="跑法" hidden>
+      <button data-gait="pounce" aria-pressed="true">扑跑</button>
+      <button data-gait="run" aria-pressed="false">小跑</button>
+    </nav>
+  </header>
+  <div id="pair"></div>
+  <div class="controls">
+    <button id="play">暂停</button>
+    <button id="back">上一帧</button>
+    <button id="next">下一帧</button>
+    <button id="reset">回到开头</button>
+    <button id="slow" aria-pressed="false">¼ 速</button>
+    <button id="flip" aria-pressed="false">向左跑</button>
+  </div>
+  <p id="hint"></p>
+</main>
+<script src="../pet/sprites.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const versions = window.JIMI_COMPARE || [window.JIMI_SPRITES, window.JIMI_SPRITES];
+const comparing = !!window.JIMI_COMPARE, ground = 228;
+let gait = 'pounce', paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let speed = 1, direction = 1, last;
+if (comparing) {
+  document.title = document.querySelector('h1').textContent = '基米的跑步对比';
+  $('choose').hidden = false;
+}
+function load(src) {
+  const img = new Image();
+  img.onload = redraw;
+  img.onerror = () => { $('hint').textContent = '动画没加载出来，请确认精灵图已经打包。'; };
+  img.src = src.startsWith('data:') ? src : '../pet/' + src;
+  return img;
+}
+const tracks = versions.map(data => {
+  const el = document.createElement('article');
+  el.innerHTML = '<h2><span></span><small></small></h2><canvas width="380" height="256"></canvas><footer><progress></progress><output></output></footer>';
+  $('pair').append(el);
+  const images = {run: load(data.anims.run.src), pounce: load(data.anims.pounce.src)};
+  return {el, data, images, ctx: el.querySelector('canvas').getContext('2d')};
+});
+
+function draw(t) {
+  const {ctx, el, data, images, key, step} = t, a = data.anims[key], i = (step % a.n + a.n) % a.n;
+  ctx.fillStyle = '#91c1da'; ctx.fillRect(0, 0, 380, ground);
+  ctx.fillStyle = '#fbf5e6';
+  for (const [x, y] of [[18, 40], [286, 58], [80, 75]]) {
+    ctx.fillRect(x, y, 52, 5); ctx.fillRect(x + 7, y - 5, 32, 5); ctx.fillRect(x + 18, y - 10, 15, 5);
+  }
+  // 远景慢移，近处草地刻度每帧回退一个步长，便于看清脚掌有没有滑动。
+  const dist = step * a.step * direction;
+  for (const [period, height, color] of [[204, 54, '#739e99'], [132, 31, '#628879']]) {
+    ctx.fillStyle = color;
+    for (let x = 0; x < 380; x += 4) {
+      const h = Math.round(height * (.7 + .22 * Math.cos((x + dist / 5) * 2 * Math.PI / period)) / 4) * 4;
+      ctx.fillRect(x, ground - h, 4, h);
+    }
+  }
+  ctx.fillStyle = '#32433c'; ctx.fillRect(0, ground, 380, 28);
+  ctx.fillStyle = '#9eba77'; ctx.fillRect(0, ground + 2, 380, 26);
+  ctx.fillStyle = '#678a5c'; ctx.fillRect(0, ground + 10, 380, 18);
+  for (let x = -dist % 40 - 40; x < 380; x += 40) {
+    ctx.fillStyle = '#e7e7ae'; ctx.fillRect(x, ground + 4, 6, 3);
+    ctx.fillStyle = '#45654e'; ctx.fillRect(x + 18, ground + 16, 10, 3);
+  }
+  const img = images[key];
+  if (!img.naturalWidth) return;
+  ctx.save(); ctx.translate(190, ground); ctx.scale(direction, 1); ctx.translate(-data.w / 2, -224);
+  ctx.drawImage(img, i % data.cols * a.w, Math.floor(i / data.cols) * a.h, a.w, a.h, a.x, a.y, a.w, a.h);
+  ctx.restore();
+  el.querySelector('progress').value = i + 1;
+  el.querySelector('output').textContent = (i + 1) + ' / ' + a.n + ' 帧';
+}
+function redraw() { tracks.forEach(draw); }
+function reset() {
+  tracks.forEach((t, i) => {
+    t.key = comparing ? gait : ['run', 'pounce'][i];
+    t.step = t.time = 0;
+    const a = t.data.anims[t.key], title = comparing ? ['修改前', '现在'][i] : ['小跑', '扑跑'][i];
+    t.el.querySelector('span').textContent = title;
+    t.el.querySelector('small').textContent = a.n + ' 帧 · 每帧 ' + a.ms + ' 毫秒';
+    t.el.querySelector('progress').max = a.n;
+    t.el.querySelector('canvas').setAttribute('aria-label', title + '的跑步动画');
+  });
+  $('hint').textContent = comparing
+    ? (gait === 'pounce' ? '看后脚蹬地、前爪接住之间的空隙。在桌宠里右键基米，选「动作 → 跑一跑」。'
+                         : '看两对对角脚怎么换步。在桌宠里右键远处的空白位置，选「叫基米过来」。')
+    : '在远处叫基米过来会小跑，选择「动作 → 跑一跑」会扑跑。';
+  last = undefined;
+  redraw();
+}
+function pause(v) { paused = v; $('play').textContent = paused ? '播放' : '暂停'; }
+function advance(d) {
+  pause(true);
+  for (const t of tracks) { t.step += d; t.time = 0; }
+  redraw();
+}
+function toggle(id, apply) {
+  const b = $(id);
+  b.onclick = () => {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', on); apply(on); redraw();
+  };
+}
+for (const b of $('choose').children) b.onclick = () => {
+  gait = b.dataset.gait;
+  for (const btn of $('choose').children) btn.setAttribute('aria-pressed', btn === b);
+  reset();
+};
+$('play').onclick = () => pause(!paused);
+$('back').onclick = () => advance(-1);
+$('next').onclick = () => advance(1);
+$('reset').onclick = () => { pause(true); reset(); };
+addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault(); advance(e.key === 'ArrowLeft' ? -1 : 1);
+  }
+});
+toggle('slow', on => speed = on ? .25 : 1);
+toggle('flip', on => direction = on ? -1 : 1);
+function tick(now) {
+  const elapsed = Math.min(100, now - (last ?? now)) * speed;
+  last = now;
+  if (!paused) for (const t of tracks) {
+    const ms = t.data.anims[t.key].ms;
+    t.time += elapsed;
+    if (t.time >= ms) { t.step += Math.floor(t.time / ms); t.time %= ms; draw(t); }
+  }
+  requestAnimationFrame(tick);
+}
+pause(paused); reset(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

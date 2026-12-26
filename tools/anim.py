@@ -597,4 +597,4 @@ def job(key):
 if __name__ == '__main__':
     import multiprocessing as mp
     (HERE / 'gif').mkdir(exist_ok=True); want = sys.argv[1:]; todo = [a for a in A if not want or a[0] in want]
-    with mp.get_context('fork').Pool(min(8, mp.cpu_count())) as p: print(*p.map(job, [a[0] for a in todo], 1), sep='\n')
+    with mp.Pool(min(8, mp.cpu_count())) as p: print(*p.map(job, [a[0] for a in todo], 1), sep='\n')

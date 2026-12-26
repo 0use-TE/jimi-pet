@@ -65,7 +65,7 @@ def tail():
 
 
 def build():
-    run.PAD = (60, 40, 60, 20); run.setup(); f = anim.Cat(); B, H, T = body(), head(), tail(); mt = T[..., 3] > 0; out = []
+    run.setup((60, 40, 60, 20)); f = anim.Cat(); B, H, T = body(), head(), tail(); mt = T[..., 3] > 0; out = []
     for up, nod in BREATH:
         g = f.pull(0, -up, B); h = f.pull(0, -nod, H); m = h[..., 3] > 0; g[m] = h[m]; g = outline(g)
         g[F.Face.grow(mt, 2) & ~mt] = run.BLACK; g[mt] = T[mt]; g = outline(g); anim.seal(g); anim.pinholes(g); run.crumbs(g); out.append(g)

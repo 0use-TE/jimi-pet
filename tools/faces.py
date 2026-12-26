@@ -315,8 +315,17 @@ for _k, _n, _l in (('left', '看左边', (-3.6, 0)), ('right', '看右边', (3.6
 def build(key):
     f = Face(); next(x[3] for x in F if x[0] == key)(f); return Image.fromarray(f.g)
 
+def caption_font(size):
+    for name, index in [('NotoSansCJK-Bold.ttc', 2), ('msyhbd.ttc', 0), ('PingFang.ttc', 0)]:
+        try:
+            return ImageFont.truetype(name, size, index=index)
+        except OSError:
+            continue
+    raise OSError('生成表情总览和标题需要 Noto Sans CJK、微软雅黑或苹方字体')
+
+
 def text(sheet, s, cx, y, size=16, z=2, col='#17121a'):   # 1 位点阵字，放大后和像素画统一
-    font = ImageFont.truetype('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc', size, index=2)
+    font = caption_font(size)
     b = font.getbbox(s); m = Image.new('1', (b[2] + 2, b[3] + 2)); d = ImageDraw.Draw(m); d.fontmode = '1'; d.text((0, 0), s, fill=1, font=font)
     m = m.crop(m.getbbox()); m = m.resize((m.width * z, m.height * z), Image.NEAREST); sheet.paste(col, (int(cx - m.width / 2), y), m)
 
@@ -332,6 +341,6 @@ if __name__ == '__main__':
     sheet().save(ROOT / 'docs/faces.png')
     groups = {}                                       # 网页按这份清单显示表情
     for k, n, g, _f in F: groups.setdefault(g, []).append({'key': k, 'name': n})
-    (ROOT / 'faces/faces.json').write_text(json.dumps([{'group': g, 'faces': v} for g, v in groups.items()], ensure_ascii=False, indent=1) + '\n')
+    (ROOT / 'faces/faces.json').write_text(json.dumps([{'group': g, 'faces': v} for g, v in groups.items()], ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
     t = Image.new('RGBA', (74, 40)); text(t, '基米', 37, 2, 34, 1); t.crop(t.getbbox()).save(ROOT / 'art/title.png')
     print(len(F), '个表情')

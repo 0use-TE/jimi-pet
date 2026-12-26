@@ -10,6 +10,7 @@ window.createCare = function (onChange, clock = () => Date.now()) {
   };
   const GIFT = 5, DRIP = 600e3, TRIP = { ms: 600e3, min: 3, max: 6, day: 3, need: 20, full: -10, mood: 8, bond: 3 }; // 每日几条；空了多久送一条；出门多久、带回几条、一天几次、肚子至少多少
   const PRIZE = { each: 3, most: 3, day: 6 }; // 抓老鼠小游戏：几只换一条鱼，一局最多、一天最多几条
+  const DAILY = { pat: { fish: 1, times: 1 }, tease: { fish: 2, times: 2 }, pond: { fish: 2, times: 3 } };
   const FUR = { pats: 5, day: 6, swap: 2 }, STAY = { ms: 1800e3, day: 4 }, STREAK = 5; // 摸几次掉一团毛、一天最多几团、几团换一条鱼；陪多久送一条、一天最多几条；连续来最多加送几条
   const clamp = v => Math.min(100, Math.max(0, v)), pick = a => a[Math.floor(Math.random() * a.length)];
   let s = { full: 60, mood: 70, bond: 0, t: clock(), fish: GIFT, day: '', empty: 0, trip: 0, won: 0, wonDay: '', best: 0, trips: 0, tripDay: '', streak: 1, fur: 0, pats: 0, stay: 0, stayed: 0, shed: 0, petDay: '', own: {}, keep: [], full12: 0, focused: 0, gave: 0 }, patAt = 0, away = Infinity, mouse = null;
@@ -17,9 +18,26 @@ window.createCare = function (onChange, clock = () => Date.now()) {
   const today = (ago = 0) => { const d = new Date(clock()); d.setDate(d.getDate() - ago); return d.toDateString(); };
   const hour = () => new Date(clock()).getHours(), night = () => hour() >= 23 || hour() < 7, meal = () => [8, 12, 18].includes(hour());
   const level = () => LEVELS.findLastIndex(l => s.bond >= l[0]);
+  // 小铺、桌宠菜单和直接摸猫共用同一本账。次数按本地自然日计算。
+  s.bonus = Object.fromEntries(Object.keys(DAILY).map(k => {
+    const used = s.bonus?.[k];
+    return [k, Number.isInteger(used) && used > 0 ? Math.min(used, DAILY[k].times) : 0];
+  }));
+  function newDay() {
+    if (s.petDay === today()) return;
+    s.petDay = today(); s.stayed = s.shed = s.focused = s.gave = 0;
+    for (const k in DAILY) s.bonus[k] = 0;
+  }
+  function award(key) {
+    newDay();
+    const rule = DAILY[key];
+    if (s.bonus[key] >= rule.times) return 0;
+    s.bonus[key]++; s.fish += rule.fish; s.empty = 0;
+    return rule.fish;
+  }
   function add(d = {}) {
     const h = Math.max(0, clock() - s.t) / HOUR; s.stay += Math.min(90e3, Math.max(0, clock() - s.t)); s.t = clock(); // 陪伴只算开着的时间
-    if (s.petDay !== today()) { s.petDay = today(); s.stayed = s.shed = s.focused = s.gave = 0; }
+    newDay();
     for (const k in LOSE) s[k] = clamp(Math.max(Math.min(s[k], 10), s[k] - LOSE[k] * h) + (d[k] || 0));
     s.bond = Math.max(0, s.bond + (d.bond || 0));
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
@@ -27,15 +45,33 @@ window.createCare = function (onChange, clock = () => Date.now()) {
     onChange({ ...s, level: i, levelName: LEVELS[i][1], levelPart: b ? (s.bond - a) / (b - a) * 100 : 100 });
   }
   const line = (steps, p, ...a) => Math.random() < p ? Object.assign(steps, { say: pick(a) }) : steps;
+  // 食物还在下落或基米还没跑到就刷新了，把没有吃到的那一份退回去。
+  if (Number.isSafeInteger(s.order) && s.order > 0) s.fish += s.order;
+  s.order = 0;
   if (!s.day) s.day = today();                // 第一次来，手里的 5 条就是当天的
   add(); setInterval(add, 30000);
   addEventListener('pointermove', e => { mouse = e.clientX; });
   return {
     get now() { return { ...s, level: level() }; },
-    GIFT, TRIP,
-    spend(n = 1) { if (s.fish < n) return false; s.fish -= n; add(); return true; },
+    GIFT, TRIP, PRIZE, DAILY, STAY, meal: GAIN.eat,
+    remaining() {
+      const same = s.petDay === today();
+      return {
+        ...Object.fromEntries(Object.entries(DAILY).map(([k, rule]) => [k, rule.times - (same ? s.bonus[k] : 0)])),
+        hunt: PRIZE.day - (s.wonDay === today() ? s.won : 0),
+        focus: Math.max(0, 3 - (same ? s.focused : 0)),
+        stay: STAY.day - (same ? s.stayed : 0),
+        fur: FUR.day - (same ? s.shed : 0),
+      };
+    },
+    netFish() { const n = award('pond'); if (n) add(); return n; },
+    order(n) {
+      if (s.order || !Number.isSafeInteger(n) || n < 1 || s.fish < n) return false;
+      s.fish -= n; s.order = n; add(); return true;
+    },
     tripsLeft: () => TRIP.day - (s.tripDay === today() ? s.trips : 0),
     gift() {                                  // 该送鱼了吗？返回送了几条和为什么
+      newDay();
       if (s.day !== today()) {
         s.streak = s.day === today(1) ? s.streak + 1 : 1; const n = GIFT + Math.min(STREAK, s.streak - 1);
         s.day = today(); s.fish += n; s.empty = 0; add(); return { n, why: 'day', streak: s.streak };
@@ -64,7 +100,8 @@ window.createCare = function (onChange, clock = () => Date.now()) {
     comeHome() { const n = TRIP.min + Math.floor(Math.random() * (TRIP.max - TRIP.min + 1)); s.trip = 0; s.fish += n; add({ mood: TRIP.mood, bond: TRIP.bond }); return n; },
     prize(n) {                                // 抓老鼠小游戏玩完一局，返回得了几条鱼、是不是新纪录
       if (s.wonDay !== today()) { s.wonDay = today(); s.won = 0; }
-      const want = Math.min(PRIZE.most, Math.floor(n / PRIZE.each)), fish = Math.min(want, PRIZE.day - s.won), record = n > s.best;
+      const want = n > 0 ? Math.min(PRIZE.most, Math.max(1, Math.floor(n / PRIZE.each))) : 0;
+      const fish = Math.min(want, PRIZE.day - s.won), record = n > s.best;
       s.won += fish; s.fish += fish; s.best = Math.max(s.best, n); add(n ? { mood: Math.min(10, n), bond: Math.min(2, n * .2) } : {}); return { fish, record, full: fish < want };
     },
     napAfter: () => night() ? 20 : 60,        // 夜里更容易困
@@ -75,11 +112,13 @@ window.createCare = function (onChange, clock = () => Date.now()) {
       return [['meow', 600], ['happy', 1000]];
     },
     on(e, food) {
-      if (e === 'eat' && food) return add(food.gain);
+      if (e === 'eat') { s.order = 0; return add(food ? food.gain : GAIN.eat); }
+      if (e === 'teased') { if (award('tease')) add(); return; }
       if (e === 'pat') {
         if (clock() - patAt < 1500) return; patAt = clock();
-        if (level() === 0 && Math.random() < .3) return [['sideeye', 1500]]; // 还不熟，不一定给摸
-        if (++s.pats >= FUR.pats && s.shed < FUR.day) { s.pats = 0; s.shed++; s.fur++; }
+        const first = award('pat');
+        if (!first && level() === 0 && Math.random() < .3) return [['sideeye', 1500]]; // 每天第一次肯给摸
+        if (s.shed < FUR.day && ++s.pats >= FUR.pats) { s.pats = 0; s.shed++; s.fur++; }
         add(GAIN.pat); return level() > 1 && Math.random() < .4 ? [['heart', 1800]] : undefined;
       }
       if (GAIN[e]) add(GAIN[e]);

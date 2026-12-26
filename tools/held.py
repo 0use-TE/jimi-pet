@@ -17,13 +17,13 @@ from anim import F, REPO
 
 N, SWING, SAG, AT = 5, 3.5, 33, (-36, 42)             # 几格、每格差几度、屁股坠下去几度、图相对普通一格的偏移（和 pack.py 里一致）
 NECK, NAPE, NOD = (150, 105), (158, 45), 4         # 身子绕脖子转；头绕着被捏住的地方转，每格歪几度
-run.PAD = (110, 40, 60, 110); run.setup(); pounce.X, pounce.Y, pounce.S = run.X, run.Y, run.SRC; X, Y, K = run.X, run.Y, run.BLACK
+run.setup((110, 40, 60, 110)); X, Y, K = run.X, run.Y, run.BLACK
 _, BODY = pounce.split(); BODY = run.Part(BODY, (BODY[..., 3] > 0) & ~(run.isdark(BODY) & run.grow8(BODY[..., 3] == 0, 2)), NECK)
 
 def face(key):
     """带表情的头，做成能转的零件。不要腮红。"""
     blush, F.Face.blush = F.Face.blush, lambda *a, **k: None; f = anim.Cat(); next(fn for k, _, _, fn in F.F if k == key)(f); F.Face.blush = blush
-    plain = pounce.S; pounce.S = f.g; h, _ = pounce.split(); pounce.S = plain; return run.Part(h, h[..., 3] > 0, NAPE)
+    h, _ = pounce.split(f.g); return run.Part(h, h[..., 3] > 0, NAPE)
 FACES = [face('shock'), face('pity')]
 
 def spin(x, y, deg, at=NECK, to=None):             # 身上的一点绕 at 转，再跟着 at 挪到 to
