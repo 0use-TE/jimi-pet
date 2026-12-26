@@ -6,7 +6,7 @@
 <script defer src="https://0use.net/jimi-pet/embed/jimi.js"></script>
 ```
 
-[在线试用](https://0use.net/jimi-pet/embed/) · [下载 ZIP](https://0use.net/jimi-pet/embed/jimi-web.zip) · [下载模块包](https://0use.net/jimi-pet/embed/jimi-pet-web-1.0.0.tgz)
+[在线试用](https://0use.net/jimi-pet/embed/) · [下载 ZIP](https://0use.net/jimi-pet/embed/jimi-web-1.0.0.zip) · [下载模块包](https://0use.net/jimi-pet/embed/jimi-pet-web-1.0.0.tgz)
 
 自行托管时把 `jimi.js` 放到网站的 `/assets/`，再按需调整大小和底部留白。
 

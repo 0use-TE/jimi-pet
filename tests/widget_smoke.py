@@ -92,6 +92,8 @@ class Widget(unittest.TestCase):
         page.locator('#npm').tap()
         page.locator('#copy').tap()
         url = page.locator('#package').get_attribute('href')
+        self.assertEqual(page.locator('#download').get_attribute('href'),
+                         url.replace('jimi-pet-web-', 'jimi-web-').replace('.tgz', '.zip'))
         self.assertRegex(url, r'/jimi-pet-web-\d+\.\d+\.\d+\.tgz$')
         self.assertEqual(page.evaluate('window.copied'), 'npm install ' + url)
         page.locator('#example .copy').tap()

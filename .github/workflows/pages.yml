@@ -32,6 +32,7 @@ jobs:
           mkdir -p _site/art _site/embed
           version=$(node -p "require('./package.json').version")
           cp release/web/{index.html,jimi.js,jimi.esm.js,index.d.ts,integrity.txt,README.md,CREDITS.txt} _site/embed/
+          cp "release/jimi-web-$version.zip" _site/embed/
           cp "release/jimi-web-$version.zip" _site/embed/jimi-web.zip
           cp "release/jimi-pet-web-$version.tgz" _site/embed/
           cp index.html _site/

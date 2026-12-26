@@ -12,7 +12,7 @@
 
 脚本自带图片和声音，默认静音。把它放到网页的 `</body>` 前，右键或长按基米就能打开菜单。挂件使用 Shadow DOM 隔离样式，在接入网站的本地存储中独立保存进度。
 
-- [复制脚本或在线体验](https://0use.net/jimi-pet/embed/) · [下载自托管 ZIP](https://0use.net/jimi-pet/embed/jimi-web.zip)
+- [复制脚本或在线体验](https://0use.net/jimi-pet/embed/) · [下载自托管 ZIP](https://0use.net/jimi-pet/embed/jimi-web-1.0.0.zip)
 - 模块项目可用 `npm install https://0use.net/jimi-pet/embed/jimi-pet-web-1.0.0.tgz`，再 `import { mount } from 'jimi-pet-web'`。组件卸载时调用实例的 `destroy()`。
 - [参数、模块示例和存档说明](embed/README.md)
 
