@@ -8,6 +8,7 @@
     "dev:win": "tauri dev",
     "build:win": "tauri build --bundles nsis && node tools/build.mjs release",
     "build:embed": "node tools/build.mjs embed",
+    "build:release": "npm run build:embed && tauri build --bundles nsis && python -B -X utf8 tools/release.py",
     "test": "node --test tests/*.test.js",
     "test:win": "powershell.exe -File tools/test-windows.ps1",
     "test:embed": "npm run build:embed && python -B -X utf8 tests/widget_smoke.py"

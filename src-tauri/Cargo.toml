@@ -1,6 +1,6 @@
 [package]
 name = "jimi-pet"
-version = "1.0.1"
+version = "1.0.0"
 edition = "2021"
 authors = ["0use-TE"]
 description = "基米桌宠 · Windows 像素猫"
