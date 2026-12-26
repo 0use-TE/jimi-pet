@@ -80,6 +80,26 @@ class Widget(unittest.TestCase):
         self.requests = requests
         return page
 
+    def test_integration_page(self):
+        page = self.browser.new_page(viewport={'width':360, 'height':660}, is_mobile=True, has_touch=True)
+        self.addCleanup(page.close)
+        # 不写系统剪贴板，只核对页面想复制的内容。
+        page.add_init_script("""Object.defineProperty(navigator,'clipboard',{
+          value:{writeText:async text=>{window.copied=text}}})""")
+        page.goto(urljoin(self.src, './'))
+        page.locator('#copy').tap()
+        self.assertEqual(page.evaluate('window.copied'), '<script defer src="' + self.src + '"></script>')
+        page.locator('#npm').tap()
+        page.locator('#copy').tap()
+        url = page.locator('#package').get_attribute('href')
+        self.assertRegex(url, r'/jimi-pet-web-\d+\.\d+\.\d+\.tgz$')
+        self.assertEqual(page.evaluate('window.copied'), 'npm install ' + url)
+        page.locator('#example .copy').tap()
+        self.assertIn('const jimi = mount()', page.evaluate('window.copied'))
+        self.assertEqual(page.evaluate('document.documentElement.scrollWidth'), 360)
+        page.locator('#html').tap()
+        self.assertFalse(page.locator('#example').is_visible())
+
     def test_script_shop_game_and_host_isolation(self):
         page = self.load('data-size=".5" data-bottom="38" data-position=".65" data-z-index="711"')
         state = page.evaluate(PET + '.state')

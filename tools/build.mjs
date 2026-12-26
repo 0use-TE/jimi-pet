@@ -78,7 +78,8 @@ async function embed() {
   for (const [from, to, format] of [['script.js','jimi.js','iife'],['index.js','jimi.esm.js','esm']])
     await build({...es, entryPoints:['embed/' + from], outfile:out + '/' + to,
       format, plugins:[plugin], banner:{js:banner}});
-  for (const f of ['index.d.ts', 'README.md', 'index.html']) copy('embed/' + f, out + '/' + f);
+  for (const f of ['index.d.ts', 'README.md']) copy('embed/' + f, out + '/' + f);
+  write(out + '/index.html', read('embed/index.html').replaceAll('__VERSION__', version));
   write(out + '/CREDITS.txt', credits);
   const pkg = {
     name: 'jimi-pet-web', version, private:true, description:'基米像素猫 · 网页挂件',
