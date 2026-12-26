@@ -1,7 +1,6 @@
 // 基米桌宠。先加载 sprites.js，再加载这个文件，然后 createJimi({ base: 'pet/' })。
 //
-// 行为都在这里；“待在哪、怎么挪”交给 host。网页里挪的是元素，
-// 以后做 Tauri 版只要换一个 host，改成挪窗口。
+// 动作与坐标由同一个 host 处理，Windows 窗口和网页共用这一套行为。
 (() => {
   const FOOT = 224;                 // 脚底在图里的行，贴着地面
   const CURL = 12, SLEEP = [14, 46], WAKE = 46; // 打瞌睡：从哪帧开始蜷着、呼吸循环段、惊醒段
@@ -23,9 +22,9 @@
     };
   }
 
-  window.createJimi = function ({ base = '', host: makeHost = webHost, sprites = window.JIMI_SPRITES, napAfter = 60, ground = 0, size = .6, whim, onEvent = () => {}, onMenu, spot, ledges = () => [], idea, bed, napFor } = {}) {
+  window.createJimi = function ({ base = '', host: makeHost = webHost, sprites = window.JIMI_SPRITES, napAfter = 60, ground = 0, size = .6, readPixels = false, whim, onEvent = () => {}, onMenu, spot, ledges = () => [], idea, bed, napFor } = {}) {
     const { w: W, h: H, cols, anims, faces, fish, toy } = sprites, faceAt = Object.fromEntries(faces.list.map((f, i) => [f.key, i]));
-    const el = document.createElement('div'), cv = document.createElement('canvas'), out = cv.getContext('2d');
+    const el = document.createElement('div'), cv = document.createElement('canvas'), out = cv.getContext('2d', {willReadFrequently: readPixels});
     const raw = document.createElement('canvas'), cx = raw.getContext('2d'); // 先按原大小画好，再整张缩放
     el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', onMenu ? '基米，按一下会跳，右键或长按打开菜单' : '基米，按一下会跳');
     el.style.cssText = 'pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;outline:none;';
@@ -354,7 +353,7 @@
       const moved = drag.moved; drag = null; hits.forEach(h => h.style.cursor = 'grab');
       if (moved) { touched = now; vy = 0; settle(); } else if (e.type === 'pointerup') poke();
     };
-    el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop);
+    el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop); el.addEventListener('lostpointercapture', drop);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) poke(); } });
     host.onResize(fit);
 
@@ -397,6 +396,7 @@
       steps(s) { if (!gone && !hunt && !home && /^(idle|walk|run|pounce)$/.test(act)) emote(...s); },
       set stay(v) { stay = v; if (v && !gone && (act === 'walk' || act === 'run' || act === 'pounce') && !food && !play) idle(); }, // 待着别动：不自己散步，点它还有反应
       set hold(v) { hold = v; if (v && !gone && (act === 'walk' || act === 'run' || act === 'pounce') && !food && !play) { laps = 0; idle(); } }, // 菜单开着时先站住
+      get drawKey() { return drawn; },
       get spot() { return { x: maxX() ? x / maxX() : 0, up: perch }; },
       get state() { return { act, perch, gone, says: talkEnd ? talk.textContent : null, up, show: act === 'calm' ? show[0][0] : null, food: !!food, play: !!play, frame, x, y, dir, scale, floor: floor(), maxX: maxX() }; },
     };

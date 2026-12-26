@@ -162,5 +162,5 @@ window.createShop = function ({ make, fishIcon, facePic, jobIcons, care, state, 
   }
   for (const b of tabs) b.onclick = () => open(b.dataset.page);
   select(selected); open('food');
-  return { el, update, open };
+  return { el, update, open, report };
 };

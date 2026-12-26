@@ -1,0 +1,14 @@
+:host { color-scheme: light; }
+#stage { width: 100%; background: transparent; text-align: left; direction: ltr; }
+#stage > canvas, .win, .menu, .huntbar, .mouse:not(.down) { pointer-events: auto; }
+.win header button[hidden] { display:none; }
+.menu, .shop-pages { overscroll-behavior: contain; }
+.menu { touch-action: pan-y; }
+#stage[hidden], #launcher[hidden] { display: none; }
+#launcher {
+  position: fixed; right: 10px; pointer-events: auto; display: grid; place-items: center;
+  width: 42px; height: 42px; border: 2px solid #17121a; background: #fff5e6;
+  box-shadow: 0 2px #17121a; cursor: pointer;
+}
+#launcher:hover, #launcher:focus-visible { background: #ffce65; }
+#launcher canvas { width: 30px; height: 30px; image-rendering: pixelated; }

@@ -3,3 +3,8 @@ gif/
 /.venv/
 /_site/
 /基米桌宠.html
+/node_modules/
+/build/
+/release/
+/src-tauri/target/
+/src-tauri/gen/

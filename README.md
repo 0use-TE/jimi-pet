@@ -1,10 +1,42 @@
 # 基米桌宠
 
-基米是一只住在模拟桌面上的像素猫。它会散步、打盹、追蝴蝶，和你熟了还会跑到鼠标旁边撒娇。当前版本在浏览器里运行，Windows 原生桌宠还在规划中。
+基米是一只会散步、打盹、追蝴蝶的像素猫。可在 Windows 桌面上养，在浏览器里玩，也可以一行脚本放到自己的网站上。
 
-[在线玩桌宠](https://0use.net/jimi-pet/) · [在线表情册](https://0use.net/jimi-pet/faces/) · [玩法和设计](docs/基米桌宠设计.md) · [本地跑步预览](tools/preview.html)
+[在线玩桌宠](https://0use.net/jimi-pet/) · [网页挂件](https://0use.net/jimi-pet/embed/) · [Windows 使用说明](windows/README.md) · [在线表情册](https://0use.net/jimi-pet/faces/) · [玩法和设计](docs/基米桌宠设计.md) · [本地跑步预览](tools/preview.html)
 
-## 先玩起来
+## 接入你的网站
+
+```html
+<script defer src="https://0use.net/jimi-pet/embed/jimi.js"></script>
+```
+
+脚本自带图片和声音，默认静音。把它放到网页的 `</body>` 前，右键或长按基米就能打开菜单。挂件使用 Shadow DOM 隔离样式，在接入网站的本地存储中独立保存进度。
+
+- [复制脚本或在线体验](https://0use.net/jimi-pet/embed/) · [下载自托管 ZIP](https://0use.net/jimi-pet/embed/jimi-web.zip)
+- 模块项目可用 `npm install https://0use.net/jimi-pet/embed/jimi-pet-web-1.0.0.tgz`，再 `import { mount } from 'jimi-pet-web'`。组件卸载时调用实例的 `destroy()`。
+- [参数、模块示例和存档说明](embed/README.md)
+
+## Windows 桌宠
+
+构建产物在 `release/`。运行 `Jimi.exe` 可直接启动，也可以用 `Jimi-1.0.0-setup.exe` 安装。右键基米打开菜单，右键系统托盘猫头像可设置置顶、隐藏、切换屏幕和开机启动。小铺单独开窗，其他程序可点击透明区域。开机启动默认关闭。
+
+在网页桌面的空白处右键，选“存档 → 导出存档”。再在 Windows 托盘右键基米，选择“导入存档”。双方独立保存，导入时先核对余额。便签不会一并导出。
+
+### 本地构建
+
+在 Windows x64 上安装 Node.js、Rust 的 MSVC 工具链、Visual Studio C++ 桌面开发工具和 Microsoft Edge WebView2。构建网页挂件还需要 Python 3。详见 [Tauri 环境准备](https://v2.tauri.app/start/prerequisites/)。
+
+```powershell
+npm ci
+npm run dev:win
+# 结束开发版后
+npm run build:win
+npm run build:embed
+```
+
+`build:win` 输出 Windows 单文件程序和 NSIS 安装包。`build:embed` 输出独立脚本、演示页、ZIP 和带 TypeScript 声明的模块包。构建产物不提交到 Git。
+
+## 网页桌面
 
 双击 [index.html](index.html) 即可打开桌宠，不需要安装依赖。右键基米或点击任务栏猫头打开菜单，手机上也可以长按基米。双击桌面的“怎么玩.txt”查看玩法。养成数据、便签和设置保存在当前浏览器中。
 
@@ -29,7 +61,9 @@
 | --- | --- |
 | `index.html` | 网页入口和桌面样式。`pet/index.html` 用于兼容旧网址 |
 | `pet/pet.js` | 动作、逐帧位移、拖放、追逐与渲染。窗口位置和尺寸由 `host` 提供 |
-| `pet/desktop.js` | 桌面、菜单、窗口、专注和玩法入口 |
+| `pet/desktop.js`、`pet/art.js`、`pet/save.js` | 共用玩法入口、菜单、图标和存档迁移 |
+| `windows/`、`src-tauri/` | Windows 前端、透明工作区、托盘、独立小铺和安装配置 |
+| `embed/` | 网页挂件、演示页面、类型声明及使用文档 |
 | `pet/shop.js`、`pet/pond.js` | 食物选择、今日奖励和池塘捞鱼。价格和食物效果在 `pet/food.js`，奖励额度在 `pet/care.js` |
 | `pet/care.js`、`food.js`、`home.js`、`things.js`、`hunt.js` | 养成、食物、家具、纪念品和抓老鼠 |
 | `pet/sound.js`、`pet/sounds/` | 猫叫与呼噜录音 |
@@ -62,7 +96,7 @@ python tools/standalone.py --compare HEAD
 
 `--runs` 会重画两种跑法并更新对应的精灵图。测试会从实际打包的图片检查爪子落地、脸部像素、轮廓和生成结果。最后一条命令把当前工作区与指定 Git 版本做成可直接打开的 `gif/跑步对比.html`，也可以将 `HEAD` 换成修改前的提交号。
 
-使用 Node.js 运行 `node --test tests/care.test.js` 可检查旧存档、每日奖励、扣款和退款。
+运行 `npm test` 可检查旧存档、每日奖励、扣款退款和存档迁移。`npm run test:win` 在 Windows 上使用隔离的 WebView2 配置，验证绘制、鼠标穿透、小铺交易和重开窗口。
 
 浏览器测试会操作实际菜单，检查折返、叫回、喂食、小铺、小屏布局，以及专注期间刷新、取消和领取奖励的行为。测试使用独立存档。首次运行前安装 Playwright 和 Chromium。
 
@@ -70,7 +104,10 @@ python tools/standalone.py --compare HEAD
 python -m pip install playwright
 python -m playwright install chromium
 python tests/browser_smoke.py
+npm run test:embed
 ```
+
+`test:embed` 使用两个不同端口测试跨站接入、长按、商店、重复挂载和清理。也可以将环境变量 `JIMI_SCRIPT_URL` 设为正式脚本地址，再运行 `python tests/widget_smoke.py`。
 
 ## 其他素材和离线版
 
@@ -83,9 +120,9 @@ python tests/browser_smoke.py
 | 导出单个动作的 GIF 草稿 | `python tools/anim.py walk` 或 `python tools/run.py` |
 | 导出可单独复制的桌宠 | `python tools/standalone.py`。把当前网页、精灵图和声音嵌入根目录的 `基米桌宠.html` |
 
-改动 JavaScript、样式或精灵图后，需要重新导出单文件才能在离线副本中看到更新。推送到 `main` 后，[GitHub Actions](.github/workflows/pages.yml) 会部署首页、`pet/`、`faces/` 和 `art/title.png`，不会在部署时重新生成素材。
+改动 JavaScript、样式或精灵图后，需要重新导出单文件才能在离线副本中看到更新。推送到 `main` 后，[GitHub Actions](.github/workflows/pages.yml) 会构建网页挂件并部署 `embed/`、首页、`pet/`、`faces/` 和 `art/title.png`。部署不包含 Windows 程序。
 
-## 把桌宠放进别的网页
+## 只使用动画引擎
 
 把 `pet/` 里的 `sprites.js`、`pet.js` 和 `sprites/` 拷到目标网页的 `pet/` 目录，按以下顺序加载。
 

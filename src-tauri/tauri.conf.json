@@ -1,0 +1,51 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "identifier": "net.0use.jimi.pet",
+  "productName": "基米桌宠",
+  "version": "1.0.0",
+  "build": {
+    "beforeDevCommand": "node tools/build.mjs windows",
+    "beforeBuildCommand": "node tools/build.mjs windows",
+    "frontendDist": "../build/windows"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "pet",
+        "title": "基米桌宠",
+        "url": "index.html",
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "visible": false,
+        "resizable": false,
+        "maximizable": false,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "0use-TE",
+    "shortDescription": "会陪你玩、吃饭、打盹的像素猫",
+    "resources": {
+      "../build/windows/CREDITS.txt": "CREDITS.txt",
+      "../windows/README.md": "Windows使用说明.md"
+    },
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese", "English"],
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}

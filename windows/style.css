@@ -1,0 +1,8 @@
+/* Windows 的工作区本身就是舞台。小铺使用系统标题栏。 */
+:root { --bar: 0px; }
+html, body.native-index { background: transparent; }
+.native-index { touch-action: none; }
+.native-shop { background: var(--paper); }
+#store { inset: 0; border: none; }
+#store .shop { height: 100%; }
+#store .shop-pages { overscroll-behavior: contain; }

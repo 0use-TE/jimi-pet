@@ -12,8 +12,8 @@ window.createHome = function ({ ground, pet, onMove = () => {}, onUse = () => {}
     for (const c of layers) {
       c.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); d = { x: e.clientX, from: o.x, moved: false, t: e.timeStamp, px: e.clientX }; c.setPointerCapture(e.pointerId); });
       c.addEventListener('pointermove', e => { if (!d) return; if (Math.abs(e.clientX - d.x) > 4) d.moved = true; if (d.moved) { if (inside === k) leave(); o.v = k === 'ball' ? (e.clientX - d.px) / Math.max(8, e.timeStamp - d.t) * 1000 : 0; d.px = e.clientX; d.t = e.timeStamp; o.x = clamp(k, d.from + e.clientX - d.x); } });
-      const up = e => { if (!d) return; const m = d.moved; d = null; o.held = false; if (e.type === 'pointercancel') return; if (m) { onMove(k, o.x / innerWidth); if (k === 'ball' && Math.abs(o.v) > 120) use(k, true); } else { if (k === 'ball') o.v = (o.x > e.clientX ? 1 : -1) * 520; use(k, true); } };
-      c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+      const up = e => { if (!d) return; const m = d.moved; d = null; o.held = false; if (e.type !== 'pointerup') return; if (m) { onMove(k, o.x / innerWidth); if (k === 'ball' && Math.abs(o.v) > 120) use(k, true); } else { if (k === 'ball') o.v = (o.x > e.clientX ? 1 : -1) * 520; use(k, true); } };
+      c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('lostpointercapture', up);
     }
     place(o);
   }

@@ -1,0 +1,9 @@
+{
+  "identifier": "desktop",
+  "windows": ["pet", "shop"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:event:allow-emit-to"
+  ]
+}

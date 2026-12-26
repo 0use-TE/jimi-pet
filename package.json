@@ -1,0 +1,20 @@
+{
+  "name": "jimi-pet-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "type": "commonjs",
+  "scripts": {
+    "tauri": "tauri",
+    "dev:win": "tauri dev",
+    "build:win": "tauri build --bundles nsis && node tools/build.mjs release",
+    "build:embed": "node tools/build.mjs embed",
+    "test": "node --test tests/*.test.js",
+    "test:win": "powershell.exe -File tools/test-windows.ps1",
+    "test:embed": "npm run build:embed && python -B -X utf8 tests/widget_smoke.py"
+  },
+  "devDependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/cli": "2.13.1",
+    "esbuild": "0.28.2"
+  }
+}

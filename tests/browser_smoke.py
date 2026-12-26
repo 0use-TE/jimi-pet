@@ -31,6 +31,37 @@ class Desktop(unittest.TestCase):
         page.clock.run_for(32)
         return page
 
+    def test_progress_round_trip(self):
+        page = self.open_page()
+        page.evaluate("""() => {
+          localStorage['jimi-note'] = '便签原文';
+          localStorage['jimi-spot'] = JSON.stringify({x:.62,up:90});
+        }""")
+        page.mouse.click(415, 195, button='right')
+        page.get_by_role('menuitem', name='存档').click()
+        with page.expect_download() as event:
+            page.get_by_role('menuitem', name='导出存档').click()
+        saved = event.value.path()
+        self.assertNotIn('便签原文', saved.read_text(encoding='utf-8'))
+        page.evaluate("jimi.do('pat')")
+        self.assertEqual(self.wallet(page), 6)
+        dialogs = []
+        def accept(dialog):
+            dialogs.append(dialog.type)
+            dialog.accept()
+        page.on('dialog', accept)
+        page.mouse.click(415, 195, button='right')
+        page.get_by_role('menuitem', name='存档').click()
+        with page.expect_file_chooser() as chooser:
+            page.get_by_role('menuitem', name='导入存档').click()
+        with page.expect_navigation():
+            chooser.value.set_files(saved)
+        page.clock.run_for(50)
+        self.assertEqual(dialogs, ['confirm'])
+        self.assertEqual(self.wallet(page), 5)
+        self.assertEqual(page.evaluate("localStorage['jimi-note']"), '便签原文')
+        self.assertEqual(page.evaluate('jimi.state.perch'), 90)
+
     def test_dash_turns_on_contact(self):
         page = self.open_page()
         page.locator('#tray').click()

@@ -60,7 +60,7 @@ window.createHunt = function (opt) {
     requestAnimationFrame(tick);
   }
   function stop(done) { if (!game) return; const n = game.n; game.layer.remove(); game.bar.remove(); game = null; cat.end(); onEnd(n, done); }
-  addEventListener('keydown', e => { if (e.key === 'Escape' && game) stop(false); });
+  if (opt.places) addEventListener('keydown', e => { if (e.key === 'Escape' && game) stop(false); });
 
   return {
     get on() { return !!game; }, stop, pic: () => draw('head'),

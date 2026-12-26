@@ -22,14 +22,24 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: 只打包桌宠首页和表情页
+      - name: 构建并检查网页挂件
         run: |
-          mkdir -p _site/art
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build:embed
+      - name: 打包桌宠、表情页和网页挂件
+        run: |
+          mkdir -p _site/art _site/embed
+          version=$(node -p "require('./package.json').version")
+          cp release/web/{index.html,jimi.js,jimi.esm.js,index.d.ts,integrity.txt,README.md,CREDITS.txt} _site/embed/
+          cp "release/jimi-web-$version.zip" _site/embed/jimi-web.zip
+          cp "release/jimi-pet-web-$version.tgz" _site/embed/
           cp index.html _site/
           cp -r faces pet _site/
           cp art/title.png _site/art/
           # 域名前面有 4 小时缓存，给桌宠的文件带上版本号，更新后立刻生效
           v=${GITHUB_SHA::7}
+          sed -i "s|src=\"./jimi.js\"|src=\"./jimi.js?v=$v\"|" _site/embed/index.html
           sed -i -E "s/src=\"([a-z]+)\.js\"/src=\"\1.js?v=$v\"/" _site/index.html
           sed -i -E "s/\.png\"/.png?v=$v\"/g" _site/pet/sprites.js
           sed -i -E "s/\.mp3'/.mp3?v=$v'/g" _site/pet/sound.js

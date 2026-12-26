@@ -121,6 +121,7 @@ window.createPond = function (canvas, catchFish, report) {
     hit = inNet();
     const n = hit ? catchFish() : 0;
     next = t + (hit ? 950 : 460);
+    if (n === undefined) return; // 独立小铺等主窗口结算，再显示实际到账数。
     report(n ? '+' + n + ' 条' : hit ? '已完成' : '等鱼进框');
   }
   return { enable, net };
