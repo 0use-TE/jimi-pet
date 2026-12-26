@@ -205,9 +205,20 @@ class Widget(unittest.TestCase):
         page.reload()
         page.clock.run_for(48)
         page.locator('#launcher').click()
-        page.get_by_role('menuitem',name='叫它回来').click()
-        page.clock.run_for(5000)
-        self.assertFalse(page.evaluate(PET+'.state.gone'))
+        # 从左侧屏幕外跑到 40% 处是该尺寸下最远的返程，可能超过五秒。
+        page.get_by_role('menuitem',name='叫它回来').evaluate("""button => {
+          const random = Math.random;
+          try { Math.random = () => .999999; button.click(); }
+          finally { Math.random = random; }
+        }""")
+        self.assertLess(page.evaluate(PET+'.state.x'), 0)
+        for _ in range(32):
+            page.clock.run_for(250)
+            state = page.evaluate(PET+'.state')
+            if not state['gone']:
+                break
+        self.assertIsNone(state['gone'])
+        self.assertAlmostEqual(state['x'] / state['maxX'], .4, delta=.01)
         self.assertFalse(page.locator('#launcher').is_visible())
 
     def test_manual_and_repeat(self):
